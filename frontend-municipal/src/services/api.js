@@ -65,6 +65,8 @@ export const municipalAPI = {
     api.post('/municipal/rewards/announcements', details),
   retryRewardAnnouncement: (announcementId) =>
     api.post(`/municipal/rewards/announcements/${announcementId}/retry`),
+  resendRewardAnnouncement: (announcementId) =>
+    api.post(`/municipal/rewards/announcements/${announcementId}/resend`),
   getContractors: () => api.get('/municipal/contractors'),
   getContractorApplications: () => api.get('/municipal/contractor-applications'),
   verifyContractorApplication: (userId, data) =>

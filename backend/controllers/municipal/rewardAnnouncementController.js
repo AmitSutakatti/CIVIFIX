@@ -5,6 +5,7 @@ import {
   buildRewardCeremonyEmail,
   REWARD_CEREMONY_SUBJECT,
 } from '../../templates/rewardCeremonyEmail.js';
+import { isRewardRecipientDispatchable } from '../../utils/rewardAnnouncementDispatch.js';
 import { getCurrentRewardLeaderboard } from '../../utils/rewardLeaderboard.js';
 
 const publicAnnouncement = (announcement) => ({
@@ -82,30 +83,38 @@ const validateAnnouncementDetails = (body) => {
   return { value: result };
 };
 
-const dispatchPendingRecipients = async (announcement) => {
+const dispatchPendingRecipients = async (announcement, { allowResend = false } = {}) => {
   for (const recipient of announcement.recipients) {
-    if (!['pending', 'failed'].includes(recipient.status) || recipient.deliveredAt) {
+    if (!isRewardRecipientDispatchable(recipient, allowResend)) {
       continue;
+    }
+
+    const recipientFilter = {
+      citizen: recipient.citizen,
+      status: { $in: allowResend ? ['pending', 'failed', 'sent'] : ['pending', 'failed'] },
+    };
+    if (!allowResend) recipientFilter.deliveredAt = { $exists: false };
+
+    const claimUpdate = {
+      $set: {
+        'recipients.$.status': 'sending',
+        'recipients.$.lastAttemptAt': new Date(),
+      },
+      $inc: { 'recipients.$.attempts': 1 },
+    };
+    if (allowResend) {
+      claimUpdate.$unset = {
+        'recipients.$.deliveredAt': 1,
+        'recipients.$.lastError': 1,
+      };
     }
 
     const claimed = await RewardAnnouncement.findOneAndUpdate(
       {
         _id: announcement._id,
-        recipients: {
-          $elemMatch: {
-            citizen: recipient.citizen,
-            status: { $in: ['pending', 'failed'] },
-            deliveredAt: { $exists: false },
-          },
-        },
+        recipients: { $elemMatch: recipientFilter },
       },
-      {
-        $set: {
-          'recipients.$.status': 'sending',
-          'recipients.$.lastAttemptAt': new Date(),
-        },
-        $inc: { 'recipients.$.attempts': 1 },
-      },
+      claimUpdate,
       { new: true }
     );
     if (!claimed) continue;
@@ -290,6 +299,41 @@ export const retryFailedRewardAnnouncement = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: 'Failed recipient deliveries could not be retried.',
+    });
+  }
+};
+
+export const resendRewardAnnouncement = async (req, res) => {
+  try {
+    const announcement = await RewardAnnouncement.findById(req.params.id);
+    if (!announcement) {
+      return res.status(404).json({ success: false, message: 'Announcement not found.' });
+    }
+
+    if (!announcement.recipients.some((recipient) =>
+      isRewardRecipientDispatchable(recipient, true)
+    )) {
+      return res.status(409).json({
+        success: false,
+        message: 'All recipient deliveries are already in progress.',
+      });
+    }
+
+    await dispatchPendingRecipients(announcement, { allowResend: true });
+    const updated = await RewardAnnouncement.findById(announcement._id).populate(
+      'createdBy',
+      'name'
+    );
+    return res.status(200).json({
+      success: true,
+      message: 'Reward announcement resent to the saved leaderboard recipients.',
+      data: { announcement: publicAnnouncement(updated) },
+    });
+  } catch (error) {
+    console.error('[Reward announcement] Resend failed:', error.message);
+    return res.status(500).json({
+      success: false,
+      message: 'The reward announcement could not be resent.',
     });
   }
 };

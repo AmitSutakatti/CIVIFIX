@@ -23,6 +23,7 @@ const RewardLeaderboard = () => {
   const [showPreview, setShowPreview] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [retrying, setRetrying] = useState(false);
+  const [resending, setResending] = useState(false);
 
   const loadLeaderboard = async () => {
     try {
@@ -82,6 +83,28 @@ const RewardLeaderboard = () => {
       toast.error(error.response?.data?.message || 'Failed to retry email delivery');
     } finally {
       setRetrying(false);
+    }
+  };
+
+  const resendAnnouncement = async () => {
+    if (!announcement) return;
+    const confirmed = window.confirm(
+      `Send another copy of this reward email to all ${announcement.recipients.length} saved Top 5 citizen recipients? Each confirmed resend sends a new email to real citizens.`
+    );
+    if (!confirmed) return;
+
+    try {
+      setResending(true);
+      const response = await municipalAPI.resendRewardAnnouncement(announcement.id);
+      setData((current) => ({
+        ...current,
+        announcement: response.data.data.announcement,
+      }));
+      toast.success('Reward announcement resent to the saved Top 5 recipients');
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to resend reward announcement');
+    } finally {
+      setResending(false);
     }
   };
 
@@ -159,17 +182,28 @@ const RewardLeaderboard = () => {
                 This period already has an announcement. Created {new Date(announcement.createdAt).toLocaleString()}.
               </p>
             </div>
-            {failedCount > 0 && (
+            <div className="flex flex-col gap-2 sm:flex-row">
+              {failedCount > 0 && (
+                <button
+                  type="button"
+                  disabled={retrying || resending}
+                  onClick={retryFailed}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-amber-600 px-4 py-2 font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
+                >
+                  <RefreshCw className="h-4 w-4" />
+                  {retrying ? 'Retrying…' : `Retry ${failedCount} failed email${failedCount === 1 ? '' : 's'}`}
+                </button>
+              )}
               <button
                 type="button"
-                disabled={retrying}
-                onClick={retryFailed}
-                className="inline-flex items-center justify-center gap-2 rounded-lg bg-amber-600 px-4 py-2 font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
+                disabled={resending || retrying}
+                onClick={resendAnnouncement}
+                className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white hover:bg-blue-800 disabled:opacity-50"
               >
-                <RefreshCw className="h-4 w-4" />
-                {retrying ? 'Retrying…' : `Retry ${failedCount} failed email${failedCount === 1 ? '' : 's'}`}
+                <Mail className="h-4 w-4" />
+                {resending ? 'Resending…' : 'Resend to Top 5'}
               </button>
-            )}
+            </div>
           </div>
           <div className="p-6 grid gap-2 text-sm text-gray-700 sm:grid-cols-2">
             <p><strong>Event:</strong> {announcement.eventName}</p>
@@ -177,6 +211,9 @@ const RewardLeaderboard = () => {
             <p><strong>Address:</strong> {announcement.venueAddress}</p>
             <p><strong>Date and time:</strong> {announcement.eventDate} at {announcement.eventTime}</p>
             <p className="sm:col-span-2"><strong>Officer's message:</strong> {announcement.message}</p>
+            <p className="sm:col-span-2 text-amber-800">
+              Resending sends another email to every saved Top 5 recipient each time you confirm.
+            </p>
           </div>
           <div className="overflow-x-auto border-t border-gray-200">
             <table className="w-full">

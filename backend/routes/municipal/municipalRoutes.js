@@ -20,6 +20,7 @@ import {
 import {
   createRewardAnnouncement,
   getRewardLeaderboard,
+  resendRewardAnnouncement,
   retryFailedRewardAnnouncement,
 } from '../../controllers/municipal/rewardAnnouncementController.js';
 import { protect, authorize } from '../../middleware/authMiddleware.js';
@@ -57,6 +58,7 @@ router.get('/analytics', getAnalytics);
 router.get('/rewards/leaderboard', getRewardLeaderboard);
 router.post('/rewards/announcements', createRewardAnnouncement);
 router.post('/rewards/announcements/:id/retry', retryFailedRewardAnnouncement);
+router.post('/rewards/announcements/:id/resend', resendRewardAnnouncement);
 
 // Contractors
 router.get('/contractors', getContractors);
