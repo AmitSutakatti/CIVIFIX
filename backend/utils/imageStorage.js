@@ -1,13 +1,10 @@
-import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
 import ImageKit from 'imagekit';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.join(__dirname, '../.env') });
-const uploadsRoot = path.join(__dirname, '../uploads');
 
 const publicKey = process.env.IMAGEKIT_PUBLIC_KEY?.trim();
 const privateKey = process.env.IMAGEKIT_PRIVATE_KEY?.trim();
@@ -37,55 +34,37 @@ const uniqueName = (originalName = 'file') => {
   return `${safe}-${Date.now()}-${Math.round(Math.random() * 1e9)}${ext}`;
 };
 
-const writeLocal = (file, folder) => {
-  const dir = folder ? path.join(uploadsRoot, folder) : uploadsRoot;
-  fs.mkdirSync(dir, { recursive: true });
-  const filename = uniqueName(file.originalname);
-  fs.writeFileSync(path.join(dir, filename), file.buffer);
-  const url = folder ? `/uploads/${folder}/${filename}` : `/uploads/${filename}`;
-  return { url, publicId: null, originalName: file.originalname };
-};
-
 export const saveUpload = async (file, folder = '') => {
   if (!file) return null;
 
   const kit = getImageKit();
-  if (kit && file.buffer) {
-    try {
-      const result = await kit.upload({
-        file: file.buffer.toString('base64'),
-        fileName: uniqueName(file.originalname),
-        folder: `/civicfix/${folder || 'uploads'}`,
-        useUniqueFileName: true,
-      });
-      const url = result.url || result.data?.url;
-      const publicId = result.fileId || result.data?.fileId;
-      if (url) {
-        return { url, publicId: publicId || null, originalName: file.originalname };
-      }
-    } catch (error) {
-      console.error('[ImageKit] Upload failed, using local disk:', error.message);
-    }
+  if (!kit) {
+    throw new Error('ImageKit must be configured before uploading images.');
+  }
+  if (!file.buffer) {
+    throw new Error('Image upload requires an in-memory file buffer.');
   }
 
-  if (file.filename) {
-    const url = folder ? `/uploads/${folder}/${file.filename}` : `/uploads/${file.filename}`;
-    return { url, publicId: null, originalName: file.originalname };
+  let result;
+  try {
+    result = await kit.upload({
+      file: file.buffer.toString('base64'),
+      fileName: uniqueName(file.originalname),
+      folder: `/civicfix/${folder || 'uploads'}`,
+      useUniqueFileName: true,
+    });
+  } catch (error) {
+    console.error('[ImageKit] Upload failed:', error.message);
+    throw new Error('ImageKit upload failed. Please try again later.');
   }
 
-  if (file.buffer) {
-    return writeLocal(file, folder);
+  const url = result.url || result.data?.url;
+  if (!url) {
+    throw new Error('ImageKit did not return a URL for the uploaded image.');
   }
 
-  if (file.path) {
-    return {
-      url: `/uploads/${path.basename(file.path)}`,
-      publicId: null,
-      originalName: file.originalname,
-    };
-  }
-
-  return null;
+  const publicId = result.fileId || result.data?.fileId;
+  return { url, publicId: publicId || null, originalName: file.originalname };
 };
 
 export const saveUploads = async (files = [], folder = '') => {

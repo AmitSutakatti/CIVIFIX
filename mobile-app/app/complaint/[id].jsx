@@ -224,10 +224,15 @@ const styles = StyleSheet.create({
   retry: { marginTop: SPACING.sm, paddingHorizontal: SPACING.md, paddingVertical: 9, borderRadius: RADIUS.md, backgroundColor: COLORS.primary },
   retryText: { color: COLORS.white, fontWeight: '700' },
   imageGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm, marginTop: SPACING.sm },
-  image: { width: '48%', aspectRatio: 1, borderRadius: RADIUS.md, backgroundColor: COLORS.gray100 },
+  image: {
+    width: '48%',
+    height: 180,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.gray100,
+  },
   imageUnavailable: {
     width: '48%',
-    aspectRatio: 1,
+    height: 180,
     alignItems: 'center',
     justifyContent: 'center',
     padding: SPACING.sm,
