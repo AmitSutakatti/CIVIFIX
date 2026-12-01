@@ -31,15 +31,15 @@ import { COMPLAINT_CATEGORY_OPTIONS } from './complaintCategories';
 // Set in .env   →   EXPO_PUBLIC_API_URL=http://192.168.x.x:5000/api
 // Set in .env.production  →  EXPO_PUBLIC_API_URL=https://api.yourcivicfix.com/api
 const FALLBACK_API_URL = 'https://userbackend-civifix.onrender.com/api';
-const FALLBACK_UPLOADS_URL = 'https://userbackend-civifix.onrender.com';
 
 export const API_URL = process.env.EXPO_PUBLIC_API_URL || FALLBACK_API_URL;
 
 // ── Uploads base URL ──────────────────────────────────────
 // Used ONLY for relative image paths (/uploads/filename.jpg).
 // Full CDN URLs (https://ik.imagekit.io/...) do not use this.
-// Set in .env  →  EXPO_PUBLIC_UPLOADS_BASE_URL=http://192.168.x.x:5000
-export const UPLOADS_BASE_URL = process.env.EXPO_PUBLIC_UPLOADS_BASE_URL || FALLBACK_UPLOADS_URL;
+// Set in .env when uploads are served from a different host than the API.
+export const UPLOADS_BASE_URL =
+  process.env.EXPO_PUBLIC_UPLOADS_BASE_URL || API_URL.replace(/\/api\/?$/, '');
 
 // ── App environment ───────────────────────────────────────
 // 'development' | 'production'

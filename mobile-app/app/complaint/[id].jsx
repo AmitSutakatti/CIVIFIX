@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -29,6 +30,7 @@ export default function ComplaintDetailScreen() {
   const submitted = firstParam(params.submitted) === 'true';
   const insets = useSafeAreaInsets();
   const { isAuthenticated } = useAuth();
+  const [failedImages, setFailedImages] = useState({});
   const {
     data: complaint,
     isLoading,
@@ -128,15 +130,21 @@ export default function ComplaintDetailScreen() {
           <View style={styles.imageGrid}>
             {images.map((image, index) => {
               const uri = resolveImageUrl(image.url);
-              return uri ? (
+              const imageKey = image._id || `${image.url || 'missing'}-${index}`;
+              return uri && !failedImages[imageKey] ? (
                 <Image
-                  key={image._id || `${image.url}-${index}`}
+                  key={imageKey}
                   source={{ uri }}
                   style={styles.image}
                   resizeMode="cover"
                   accessibilityLabel={`Complaint photo ${index + 1}`}
+                  onError={() => setFailedImages((current) => ({ ...current, [imageKey]: true }))}
                 />
-              ) : null;
+              ) : (
+                <View key={imageKey} style={styles.imageUnavailable}>
+                  <Text style={styles.imageUnavailableText}>Photo unavailable</Text>
+                </View>
+              );
             })}
           </View>
         </View>
@@ -217,6 +225,16 @@ const styles = StyleSheet.create({
   retryText: { color: COLORS.white, fontWeight: '700' },
   imageGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm, marginTop: SPACING.sm },
   image: { width: '48%', aspectRatio: 1, borderRadius: RADIUS.md, backgroundColor: COLORS.gray100 },
+  imageUnavailable: {
+    width: '48%',
+    aspectRatio: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: SPACING.sm,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.gray100,
+  },
+  imageUnavailableText: { color: COLORS.gray500, fontSize: 12, textAlign: 'center' },
   historyRow: { flexDirection: 'row', gap: SPACING.sm, paddingTop: SPACING.md },
   historyDot: { width: 9, height: 9, borderRadius: 5, marginTop: 4 },
   historyCopy: { flex: 1 },
