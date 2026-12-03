@@ -56,7 +56,7 @@ app.get('/api/health', (req, res) => {
 });
 
 // Connect to MongoDB
-const PORT = process.env.MUNICIPAL_PORT || 8000;
+const PORT = process.env.PORT || process.env.MUNICIPAL_PORT || 8000;
 const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/civicfix';
 
 mongoose

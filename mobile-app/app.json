@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "CivicFix",
-    "slug": "civicfix-mobile",
+    "slug": "civifix",
     "version": "1.0.0",
     "orientation": "portrait",
     "scheme": "civicfix",
@@ -70,7 +70,7 @@
     },
     "extra": {
       "eas": {
-        "projectId": "d4bb8943-ee24-425f-b800-1220ea12d855"
+        "projectId": "5e4d60bb-3d74-4321-acfe-bba3bea389cd"
       },
       "router": {
         "asyncRoutes": {
@@ -78,6 +78,6 @@
         }
       }
     },
-    "owner": "amit1822"
+    "owner": "amit1822s-team"
   }
 }
