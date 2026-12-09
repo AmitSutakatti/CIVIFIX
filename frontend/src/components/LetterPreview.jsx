@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { X, Download, Edit2, Check } from 'lucide-react';
+import { X, Download, Edit2, Check, Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { downloadComplaintLetter } from '../utils/complaintLetter';
 
@@ -8,6 +8,8 @@ const LetterPreview = ({
   onClose, 
   letter, 
   onApprove, 
+  submitting = false,
+  submissionComplete = false,
   onEdit,
   category,
   description,
@@ -53,6 +55,7 @@ const LetterPreview = ({
             <button
               onClick={onClose}
               className="p-2 text-gray-500 hover:text-gray-700"
+              disabled={submitting}
             >
               <X className="w-5 h-5" />
             </button>
@@ -103,17 +106,30 @@ const LetterPreview = ({
             <button
               onClick={onClose}
               className="btn-secondary"
+              disabled={submitting}
             >
               Cancel
             </button>
             <button
-              onClick={() => {
-                onApprove(editedLetter);
-                onClose();
-              }}
-              className="btn-primary"
+              onClick={() => onApprove(editedLetter)}
+              disabled={submitting}
+              className={`btn-primary inline-flex items-center gap-2 transition-all duration-300 ease-out ${
+                submissionComplete ? 'scale-75 opacity-0' : 'scale-100 opacity-100'
+              }`}
             >
-              Approve & Submit
+              {submissionComplete ? (
+                <>
+                  <Check className="h-4 w-4" />
+                  <span>Submitted!</span>
+                </>
+              ) : submitting ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span>Submitting...</span>
+                </>
+              ) : (
+                'Approve & Submit'
+              )}
             </button>
           </div>
         </div>

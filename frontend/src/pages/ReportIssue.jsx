@@ -28,11 +28,13 @@ const ReportIssue = () => {
   const [images, setImages] = useState([]);
   const [previewImages, setPreviewImages] = useState([]);
   const [submitting, setSubmitting] = useState(false);
+  const [submissionComplete, setSubmissionComplete] = useState(false);
   const [generatedLetter, setGeneratedLetter] = useState('');
   const [showLetterPreview, setShowLetterPreview] = useState(false);
   const [generatingLetter, setGeneratingLetter] = useState(false);
   const fileInputRef = useRef(null);
   const letterRequestKey = useRef('');
+  const submissionLock = useRef(false);
   const navigate = useNavigate();
   const { user } = useAuth();
 
@@ -267,6 +269,8 @@ const ReportIssue = () => {
   };
 
   const submitComplaint = async (finalLetter = null) => {
+    if (submissionLock.current) return;
+    submissionLock.current = true;
     setSubmitting(true);
 
     try {
@@ -288,14 +292,17 @@ const ReportIssue = () => {
       const response = await complaintAPI.create(submitData);
 
       if (response.data.success) {
+        setSubmissionComplete(true);
         toast.success(
           response.data.data?.reviewNotice || 'Complaint submitted successfully!'
         );
+        await new Promise((resolve) => setTimeout(resolve, 350));
         navigate('/dashboard');
       }
     } catch (error) {
       toast.error(error.response?.data?.message || 'Failed to submit complaint');
     } finally {
+      submissionLock.current = false;
       setSubmitting(false);
     }
   };
@@ -621,6 +628,8 @@ const ReportIssue = () => {
           onClose={() => setShowLetterPreview(false)}
           letter={generatedLetter}
           onApprove={handleApproveLetter}
+          submitting={submitting}
+          submissionComplete={submissionComplete}
           onEdit={(edited) => setGeneratedLetter(edited)}
           category={formData.category}
           description={formData.description}

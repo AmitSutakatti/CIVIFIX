@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   Image,
   Pressable,
   ScrollView,
@@ -11,7 +12,7 @@ import {
 import { Redirect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Camera, Images, X } from 'lucide-react-native';
+import { ArrowLeft, Camera, Check, Images, X } from 'lucide-react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { useAuth } from '../../context/AuthContext';
 import StepProgress from '../../components/report/StepProgress';
@@ -43,8 +44,11 @@ export default function ComplaintPhotosScreen() {
   const photos = Array.isArray(draft.images) ? draft.images : [];
   const [busy, setBusy] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [submissionComplete, setSubmissionComplete] = useState(false);
   const [message, setMessage] = useState('');
   const [continueMessage, setContinueMessage] = useState('');
+  const submissionLock = useRef(false);
+  const [submitButtonAnimation] = useState(() => new Animated.Value(1));
 
   const goBack = () => {
     if (router.canGoBack()) router.back();
@@ -173,7 +177,7 @@ export default function ComplaintPhotosScreen() {
   };
 
   const continueWithDraft = async () => {
-    if (busy || submitting) return;
+    if (busy || submitting || submissionLock.current) return;
     const currentDraft = getComplaintDraft();
     if (
       !currentDraft.categoryId ||
@@ -186,6 +190,7 @@ export default function ComplaintPhotosScreen() {
       return;
     }
 
+    submissionLock.current = true;
     setSubmitting(true);
     setMessage('');
     setContinueMessage('');
@@ -208,6 +213,14 @@ export default function ComplaintPhotosScreen() {
 
       await queryClient.invalidateQueries({ queryKey: ['complaints', 'mine'] });
       resetComplaintDraft();
+      setSubmissionComplete(true);
+      await new Promise((resolve) => {
+        Animated.timing(submitButtonAnimation, {
+          toValue: 0,
+          duration: 350,
+          useNativeDriver: true,
+        }).start(resolve);
+      });
       router.replace({
         pathname: '/complaint/[id]',
         params: {
@@ -223,6 +236,7 @@ export default function ComplaintPhotosScreen() {
         'The complaint could not be submitted. Check your connection and try again.'
       );
     } finally {
+      submissionLock.current = false;
       setSubmitting(false);
     }
   };
@@ -323,13 +337,32 @@ export default function ComplaintPhotosScreen() {
 
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
         {continueMessage ? <Text style={styles.saved}>{continueMessage}</Text> : null}
-        <Pressable
-          style={[styles.continueButton, (busy || submitting) && styles.disabled]}
-          onPress={continueWithDraft}
-          disabled={busy || submitting}
+        <Animated.View
+          style={{
+            opacity: submitButtonAnimation,
+            transform: [{ scale: submitButtonAnimation }],
+          }}
         >
-          <Text style={styles.continueText}>{submitting ? 'Submitting...' : 'Submit Complaint'}</Text>
-        </Pressable>
+          <Pressable
+            style={[styles.continueButton, (busy || submitting) && styles.disabled]}
+            onPress={continueWithDraft}
+            disabled={busy || submitting}
+          >
+            {submissionComplete ? (
+              <>
+                <Check size={18} color={COLORS.white} />
+                <Text style={styles.continueText}>Submitted!</Text>
+              </>
+            ) : submitting ? (
+              <>
+                <ActivityIndicator size="small" color={COLORS.white} />
+                <Text style={styles.continueText}>Submitting...</Text>
+              </>
+            ) : (
+              <Text style={styles.continueText}>Submit Complaint</Text>
+            )}
+          </Pressable>
+        </Animated.View>
       </View>
     </View>
   );
@@ -427,8 +460,10 @@ const styles = StyleSheet.create({
     minHeight: 52,
     borderRadius: RADIUS.md,
     backgroundColor: COLORS.primary,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: SPACING.sm,
   },
   continueText: { color: COLORS.white, fontWeight: '700', fontSize: 15 },
 });
