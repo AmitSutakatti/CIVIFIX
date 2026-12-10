@@ -1,23 +1,19 @@
-
 import http from 'k6/http';
 import { check, sleep } from 'k6';
 import { Counter } from 'k6/metrics';
 import { URLS } from '../config.js';
 
-// Track HTTP error status codes
 const status429 = new Counter('http_429');
 const status500 = new Counter('http_500');
 const status503 = new Counter('http_503');
 const otherErrors = new Counter('http_other_errors');
 
-// Short diagnostic test
 export const options = {
     stages: [
         { duration: '15s', target: 5 },
         { duration: '15s', target: 10 },
         { duration: '10s', target: 0 },
     ],
-
     thresholds: {
         http_req_failed: ['rate<0.01'],
         http_req_duration: ['p(95)<1800']
@@ -26,7 +22,6 @@ export const options = {
 
 const BASE_URL = URLS.USER;
 
-// Login once before virtual users start
 export function setup() {
     const payload = JSON.stringify({
         email: __ENV.USER_EMAIL,
@@ -63,7 +58,6 @@ export function setup() {
     return { token };
 }
 
-// Each virtual user tests the profile endpoint
 export default function (data) {
     const response = http.get(
         `${BASE_URL}/api/auth/me`,
@@ -74,7 +68,6 @@ export default function (data) {
         }
     );
 
-    // Temporary performance diagnostics
     console.log(
         `Status: ${response.status} | ` +
         `Waiting: ${response.timings.waiting.toFixed(2)}ms | ` +
@@ -82,7 +75,6 @@ export default function (data) {
         `TLS: ${response.timings.tls_handshaking.toFixed(2)}ms`
     );
 
-    // Count HTTP errors
     if (response.status === 429) {
         status429.add(1);
     } else if (response.status === 500) {
@@ -93,10 +85,8 @@ export default function (data) {
         otherErrors.add(1);
     }
 
-    // Validate response
     check(response, {
         'Profile returns HTTP 200': r => r.status === 200,
-
         'Profile contains user data': r => {
             if (r.status !== 200) return false;
 
@@ -107,12 +97,3 @@ export default function (data) {
 
     sleep(1);
 }
-
-/*
-Run from the CivicFix project root:
-
-k6 run `
--e USER_EMAIL="your_test_email" `
--e USER_PASSWORD="your_test_password" `
-performance-testing/user/user-auth-test.js
-*/

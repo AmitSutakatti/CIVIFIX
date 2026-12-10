@@ -4,178 +4,193 @@ import { performance } from 'node:perf_hooks';
 
 import User from '../models/User.js';
 import { isContractorPortalEligible } from '../utils/contractorVerification.js';
+
 import {
-  citizenBlockPayload,
-  clearExpiredCitizenBlock,
-  isCitizenBlocked,
+    citizenBlockPayload,
+    clearExpiredCitizenBlock,
+    isCitizenBlocked,
 } from '../utils/complaintReview.js';
 
 export const protect = async (req, res, next) => {
-  const middlewareStart = performance.now();
 
-  let jwtMs = 0;
-  let dbMs = 0;
-  let blockMs = 0;
-  let stage = 'token-check';
+    const totalStart = performance.now();
 
-  // Only measure the endpoint currently being investigated.
-  const shouldMeasure = req.method === 'GET' &&
-    req.path === '/api/auth/me';
+    let jwtTime = 0;
+    let dbTime = 0;
+    let blockCheckTime = 0;
 
-  const logTiming = (status) => {
-    if (!shouldMeasure) return;
-
-    const totalMs = performance.now() - middlewareStart;
-
+    // Confirm that the authentication middleware is executing
     console.log(
-      `[AUTH_TIMING] Status: ${status} | ` +
-      `JWT: ${jwtMs.toFixed(2)}ms | ` +
-      `DB: ${dbMs.toFixed(2)}ms | ` +
-      `BlockCheck: ${blockMs.toFixed(2)}ms | ` +
-      `Middleware: ${totalMs.toFixed(2)}ms | ` +
-      `Stage: ${stage}`
+        `[AUTH_MIDDLEWARE_HIT] ${req.method} ${req.originalUrl}`
     );
-  };
-
-  try {
-    let token;
-
-    if (
-      req.headers.authorization &&
-      req.headers.authorization.startsWith('Bearer')
-    ) {
-      token = req.headers.authorization.split(' ')[1];
-    }
-
-    if (!token) {
-      logTiming(401);
-
-      return res.status(401).json({
-        success: false,
-        message: 'Not authorized to access this route',
-      });
-    }
 
     try {
-      // 1. Measure JWT verification
-      stage = 'jwt';
+        let token;
 
-      const jwtStart = performance.now();
+        if (
+            req.headers.authorization &&
+            req.headers.authorization.startsWith('Bearer')
+        ) {
+            token = req.headers.authorization.split(' ')[1];
+        }
 
-      const decoded = jwt.verify(
-        token,
-        process.env.JWT_SECRET
-      );
+        if (!token) {
+            console.log('[AUTH_TIMING] Missing authorization token');
 
-      jwtMs = performance.now() - jwtStart;
+            return res.status(401).json({
+                success: false,
+                message: 'Not authorized to access this route',
+            });
+        }
 
-      // 2. Measure MongoDB user lookup
-      stage = 'database';
+        try {
+            // 1. JWT verification timing
+            let start = performance.now();
 
-      const dbStart = performance.now();
+            const decoded = jwt.verify(
+                token,
+                process.env.JWT_SECRET
+            );
 
-      req.user = await User.findById(decoded.id)
-        .select('-password');
+            jwtTime = performance.now() - start;
 
-      dbMs = performance.now() - dbStart;
+            // 2. MongoDB user lookup timing
+            start = performance.now();
 
-      if (!req.user) {
-        logTiming(401);
+            req.user = await User.findById(decoded.id)
+                .select('-password');
 
-        return res.status(401).json({
-          success: false,
-          message: 'User not found',
-        });
-      }
+            dbTime = performance.now() - start;
 
-      // 3. Measure citizen block checks
-      stage = 'block-check';
+            if (!req.user) {
+                console.log('[AUTH_TIMING] User not found');
 
-      const blockStart = performance.now();
+                return res.status(401).json({
+                    success: false,
+                    message: 'User not found',
+                });
+            }
 
-      await clearExpiredCitizenBlock(req.user);
+            // 3. Citizen block-check timing
+            start = performance.now();
 
-      if (isCitizenBlocked(req.user)) {
-        blockMs = performance.now() - blockStart;
+            await clearExpiredCitizenBlock(req.user);
 
-        logTiming(403);
+            const blocked = isCitizenBlocked(req.user);
 
-        return res.status(403).json(
-          citizenBlockPayload(req.user)
-        );
-      }
+            blockCheckTime = performance.now() - start;
 
-      blockMs = performance.now() - blockStart;
+            if (blocked) {
+                console.log(
+                    `[AUTH_TIMING] Status: 403 | ` +
+                    `JWT: ${jwtTime.toFixed(2)}ms | ` +
+                    `DB: ${dbTime.toFixed(2)}ms | ` +
+                    `BlockCheck: ${blockCheckTime.toFixed(2)}ms | ` +
+                    `Middleware: ${(performance.now() - totalStart).toFixed(2)}ms`
+                );
 
-      // 4. Log successful middleware timing
-      stage = 'complete';
+                return res.status(403).json(
+                    citizenBlockPayload(req.user)
+                );
+            }
 
-      logTiming(200);
+            // 4. Successful authentication timing
+            console.log(
+                `[AUTH_TIMING] Status: 200 | ` +
+                `JWT: ${jwtTime.toFixed(2)}ms | ` +
+                `DB: ${dbTime.toFixed(2)}ms | ` +
+                `BlockCheck: ${blockCheckTime.toFixed(2)}ms | ` +
+                `Middleware: ${(performance.now() - totalStart).toFixed(2)}ms`
+            );
 
-      next();
+            next();
+
+        } catch (error) {
+            console.log(
+                `[AUTH_TIMING] Authentication error: ${error.message} | ` +
+                `JWT: ${jwtTime.toFixed(2)}ms | ` +
+                `DB: ${dbTime.toFixed(2)}ms`
+            );
+
+            return res.status(401).json({
+                success: false,
+                message: 'Not authorized, token failed',
+            });
+        }
 
     } catch (error) {
-      logTiming(401);
+        console.error(
+            `[AUTH_TIMING] Server error: ${error.message} | ` +
+            `Total: ${(performance.now() - totalStart).toFixed(2)}ms`
+        );
 
-      return res.status(401).json({
-        success: false,
-        message: 'Not authorized, token failed',
-      });
+        res.status(500).json({
+            success: false,
+            message: 'Server error',
+            error: error.message,
+        });
     }
-
-  } catch (error) {
-    logTiming(500);
-
-    res.status(500).json({
-      success: false,
-      message: 'Server error',
-      error: error.message,
-    });
-  }
 };
 
+
+// Authorization middleware
 export const authorize = (...roles) => {
-  return (req, res, next) => {
-    if (!roles.includes(req.user.role)) {
-      return res.status(403).json({
-        success: false,
-        message: `User role '${req.user.role}' is not authorized to access this route`,
-      });
+    return (req, res, next) => {
+        if (!roles.includes(req.user.role)) {
+            return res.status(403).json({
+                success: false,
+                message: 'User role not authorized',
+            });
+        }
+
+        next();
+    };
+};
+
+
+// Active citizen middleware
+export const requireActiveCitizen = (req, res, next) => {
+    if (req.user.role !== 'user') {
+        return res.status(403).json({
+            success: false,
+            message: 'Only citizens can access this route',
+        });
+    }
+
+    if (isCitizenBlocked(req.user)) {
+        return res.status(403).json(
+            citizenBlockPayload(req.user)
+        );
     }
 
     next();
-  };
 };
 
-/** Citizens with an active fake-report block cannot access protected APIs. */
-export const requireActiveCitizen = (req, res, next) => {
-  if (req.user.role !== 'user') {
-    return next();
-  }
 
-  if (isCitizenBlocked(req.user)) {
-    return res.status(403).json(citizenBlockPayload(req.user));
-  }
+// Eligible contractor middleware
+export const requireEligibleContractor = async (req, res, next) => {
+    try {
+        if (req.user.role !== 'contractor') {
+            return res.status(403).json({
+                success: false,
+                message: 'Only contractors can access this route',
+            });
+        }
 
-  next();
-};
+        if (!isContractorPortalEligible(req.user)) {
+            return res.status(403).json({
+                success: false,
+                message: 'Contractor is not eligible',
+            });
+        }
 
-/** Block contractors until municipal workflow reaches eligible. */
-export const requireEligibleContractor = (req, res, next) => {
-  if (req.user.role !== 'contractor') {
-    return next();
-  }
+        next();
 
-  if (!isContractorPortalEligible(req.user)) {
-    return res.status(403).json({
-      success: false,
-      code: 'CONTRACTOR_NOT_ELIGIBLE',
-      message:
-        'Your contractor account is not active yet. Finish municipal verification and your scheduled appointment.',
-      verificationStatus:
-        req.user.contractorVerification?.status || null,
-    });
-  }
-
-  next();
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: 'Server error',
+            error: error.message,
+        });
+    }
 };
