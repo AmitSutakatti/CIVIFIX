@@ -64,6 +64,7 @@ export function setup() {
         throw new Error('JWT token not found in data.token');
     }
 
+    sleep(1);
     return { token };
 }
 
