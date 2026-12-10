@@ -94,7 +94,7 @@ const seedContractors = async () => {
 
       if (!user) {
         // Create user account
-        const hashedPassword = await bcrypt.hash('contractor123', 12);
+        const hashedPassword = await bcrypt.hash('contractor123', 10);
         user = await User.create({
           name: contractorData.name,
           email,
