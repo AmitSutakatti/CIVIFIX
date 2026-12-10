@@ -11,7 +11,7 @@ const status503 = new Counter('http_503');
 const otherErrors = new Counter('http_other_errors');
 
 // Load testing configuration
-// Diagnostic test: maximum 50 virtual users
+// Diagnostic test: ramps up to 500 virtual users
 export const options = {
     stages: [
         { duration: '1m', target: 10 },

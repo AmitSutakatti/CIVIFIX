@@ -201,7 +201,10 @@ export const login = async (req, res) => {
 // @access  Private
 export const getMe = async (req, res) => {
   try {
-    const user = await User.findById(req.user.id).populate('municipalOffice');
+    const user = req.user;
+    if (user.role === 'MUNICIPAL_OFFICER') {
+      await user.populate({ path: 'municipalOffice', select: 'name type' });
+    }
 
     const userData = {
       id: user._id,
