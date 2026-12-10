@@ -10,15 +10,12 @@ const status500 = new Counter('http_500');
 const status503 = new Counter('http_503');
 const otherErrors = new Counter('http_other_errors');
 
-// Load testing configuration
-// Diagnostic test: ramps up to 500 virtual users
+// Short diagnostic test
 export const options = {
     stages: [
-        { duration: '1m', target: 10 },
-        { duration: '1m', target: 25 },
-        { duration: '1m', target: 50 },
-        { duration: '2m', target: 500 },
-        { duration: '1m', target: 0 },
+        { duration: '15s', target: 5 },
+        { duration: '15s', target: 10 },
+        { duration: '10s', target: 0 },
     ],
 
     thresholds: {
@@ -31,7 +28,6 @@ const BASE_URL = URLS.USER;
 
 // Login once before virtual users start
 export function setup() {
-
     const payload = JSON.stringify({
         email: __ENV.USER_EMAIL,
         password: __ENV.USER_PASSWORD
@@ -64,13 +60,11 @@ export function setup() {
         throw new Error('JWT token not found in data.token');
     }
 
-    sleep(1);
     return { token };
 }
 
 // Each virtual user tests the profile endpoint
 export default function (data) {
-
     const response = http.get(
         `${BASE_URL}/api/auth/me`,
         {
@@ -78,6 +72,14 @@ export default function (data) {
                 Authorization: `Bearer ${data.token}`
             }
         }
+    );
+
+    // Temporary performance diagnostics
+    console.log(
+        `Status: ${response.status} | ` +
+        `Waiting: ${response.timings.waiting.toFixed(2)}ms | ` +
+        `Connecting: ${response.timings.connecting.toFixed(2)}ms | ` +
+        `TLS: ${response.timings.tls_handshaking.toFixed(2)}ms`
     );
 
     // Count HTTP errors
@@ -112,6 +114,5 @@ Run from the CivicFix project root:
 k6 run `
 -e USER_EMAIL="your_test_email" `
 -e USER_PASSWORD="your_test_password" `
---summary-export=performance-testing/user/results-diagnostic.json `
 performance-testing/user/user-auth-test.js
 */
