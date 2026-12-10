@@ -12,15 +12,16 @@ export const options = {
     stages: [
         { duration: '15s', target: 5 },
         { duration: '15s', target: 10 },
-        { duration: '10s', target: 0 },
+        { duration: '10s', target: 50 },
+         { duration: '10s', target: 100 },
+          { duration: '10s', target: 50 },
     ],
     thresholds: {
         http_req_failed: ['rate<0.01'],
         http_req_duration: ['p(95)<1800']
     }
 };
-
-const BASE_URL = URLS.USER;
+const BASE_URL = __ENV.BASE_URL;
 
 export function setup() {
     const payload = JSON.stringify({
