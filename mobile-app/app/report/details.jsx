@@ -280,7 +280,7 @@ export default function ComplaintDetailsScreen() {
           />
         </Field>
         <Text style={styles.localDraftNotice}>
-          Your complaint draft saves on this device as you edit it. Your details are sent to OpenAI only when you tap “Draft with AI.”
+          Your draft saves on this device. Details go to Gemini only when you tap “Draft with AI.” Google may use free-tier content to improve its products, so avoid sensitive personal information.
         </Text>
       </ScrollView>
 
