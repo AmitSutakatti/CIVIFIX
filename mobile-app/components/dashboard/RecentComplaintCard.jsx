@@ -1,12 +1,13 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ChevronRight } from 'lucide-react-native';
-import { getCategoryMeta, getStatusMeta } from '../../constants/config';
+import { getCategoryMeta, getPriorityMeta, getStatusMeta } from '../../constants/config';
 import { COLORS, RADIUS, SHADOW, SPACING } from '../../constants/theme';
 import { complaintTitle, formatComplaintDate } from '../../utils/dashboardStats';
 
 export default function RecentComplaintCard({ complaint, onPress }) {
   const status = getStatusMeta(complaint.status);
   const category = getCategoryMeta(complaint.category);
+  const priority = getPriorityMeta(complaint.priority || category.priority);
 
   return (
     <Pressable style={styles.card} onPress={onPress}>
@@ -15,9 +16,16 @@ export default function RecentComplaintCard({ complaint, onPress }) {
         <ChevronRight size={18} color={COLORS.gray400} />
       </View>
       <Text style={styles.meta}>{category.label} · {formatComplaintDate(complaint.createdAt)}</Text>
-      <View style={[styles.badge, { backgroundColor: `${status.color}18` }]}>
-        <View style={[styles.dot, { backgroundColor: status.color }]} />
-        <Text style={[styles.badgeText, { color: status.color }]}>{status.label}</Text>
+      <View style={styles.badges}>
+        <View style={[styles.badge, { backgroundColor: `${status.color}18` }]}>
+          <View style={[styles.dot, { backgroundColor: status.color }]} />
+          <Text style={[styles.badgeText, { color: status.color }]}>{status.label}</Text>
+        </View>
+        <View style={[styles.priorityBadge, { backgroundColor: priority.backgroundColor }]}>
+          <Text style={[styles.badgeText, { color: priority.color }]}>
+            Priority: {priority.label}
+          </Text>
+        </View>
       </View>
     </Pressable>
   );
@@ -48,6 +56,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: COLORS.gray500,
   },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: SPACING.sm },
   badge: {
     alignSelf: 'flex-start',
     flexDirection: 'row',
@@ -66,5 +75,12 @@ const styles = StyleSheet.create({
   badgeText: {
     fontSize: 12,
     fontWeight: '700',
+  },
+  priorityBadge: {
+    alignSelf: 'flex-start',
+    marginTop: SPACING.md,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: RADIUS.full,
   },
 });

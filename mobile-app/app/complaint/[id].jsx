@@ -12,7 +12,12 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../context/AuthContext';
-import { getCategoryMeta, getStatusMeta, resolveImageUrl } from '../../constants/config';
+import {
+  getCategoryMeta,
+  getPriorityMeta,
+  getStatusMeta,
+  resolveImageUrl,
+} from '../../constants/config';
 import { complaintService } from '../../services/complaintService';
 import { COLORS, RADIUS, SPACING } from '../../constants/theme';
 import { formatComplaintDate } from '../../utils/dashboardStats';
@@ -133,11 +138,13 @@ export default function ComplaintDetailScreen() {
 
   const category = getCategoryMeta(complaint.category);
   const status = getStatusMeta(complaint.status);
+  const priority = getPriorityMeta(complaint.priority || category.priority);
   const complaintId = String(complaint._id || complaint.id);
   const currentSavedLetter = savedLetter?.complaintId === complaintId ? savedLetter : null;
   const currentLetterMessage = letterMessage.complaintId === complaintId ? letterMessage.text : '';
   const images = Array.isArray(complaint.images) ? complaint.images : [];
   const history = Array.isArray(complaint.statusHistory) ? [...complaint.statusHistory].reverse() : [];
+  const assignedContractor = complaint.assignedContractor;
 
   return (
     <ScrollView
@@ -170,9 +177,16 @@ export default function ComplaintDetailScreen() {
       <View style={styles.card}>
         <Text style={styles.category}>{category.label}</Text>
         <Text style={styles.title}>{complaint.title || category.label}</Text>
-        <View style={[styles.statusBadge, { backgroundColor: `${status.color}18` }]}>
-          <View style={[styles.statusDot, { backgroundColor: status.color }]} />
-          <Text style={[styles.statusText, { color: status.color }]}>{status.label}</Text>
+        <View style={styles.badgeRow}>
+          <View style={[styles.statusBadge, { backgroundColor: `${status.color}18` }]}>
+            <View style={[styles.statusDot, { backgroundColor: status.color }]} />
+            <Text style={[styles.statusText, { color: status.color }]}>{status.label}</Text>
+          </View>
+          <View style={[styles.priorityBadge, { backgroundColor: priority.backgroundColor }]}>
+            <Text style={[styles.priorityText, { color: priority.color }]}>
+              Priority: {priority.label}
+            </Text>
+          </View>
         </View>
         <Text style={styles.sectionTitle}>Description</Text>
         <Text style={styles.body}>{complaint.description}</Text>
@@ -189,6 +203,24 @@ export default function ComplaintDetailScreen() {
         </Text>
         <Text style={styles.muted}>Submitted {formatComplaintDate(complaint.createdAt)}</Text>
       </View>
+
+      {assignedContractor ? (
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>Assigned contractor</Text>
+          <Text style={styles.contractorName}>
+            {assignedContractor.name || 'Contractor'}
+          </Text>
+          {assignedContractor.email ? (
+            <Text style={styles.contactDetail}>Email: {assignedContractor.email}</Text>
+          ) : null}
+          {assignedContractor.phone ? (
+            <Text style={styles.contactDetail}>Phone: {assignedContractor.phone}</Text>
+          ) : null}
+          {!assignedContractor.email && !assignedContractor.phone ? (
+            <Text style={styles.muted}>Contact details are unavailable.</Text>
+          ) : null}
+        </View>
+      ) : null}
 
       <View style={styles.card}>
         <Text style={styles.sectionTitle}>Formal letter PDF</Text>
@@ -334,10 +366,22 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: RADIUS.full,
   },
+  badgeRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: SPACING.sm },
   statusDot: { width: 7, height: 7, borderRadius: 4 },
   statusText: { fontSize: 12, fontWeight: '700' },
+  priorityBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: SPACING.md,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: RADIUS.full,
+  },
+  priorityText: { fontSize: 12, fontWeight: '700' },
   sectionTitle: { marginTop: SPACING.md, marginBottom: 5, color: COLORS.gray900, fontWeight: '800' },
   body: { color: COLORS.gray700, lineHeight: 21 },
+  contractorName: { color: COLORS.gray900, fontWeight: '700', fontSize: 16 },
+  contactDetail: { marginTop: SPACING.xs, color: COLORS.gray700, lineHeight: 20 },
   muted: { marginTop: 6, color: COLORS.gray500, lineHeight: 19 },
   retry: { marginTop: SPACING.sm, paddingHorizontal: SPACING.md, paddingVertical: 9, borderRadius: RADIUS.md, backgroundColor: COLORS.primary },
   retryText: { color: COLORS.white, fontWeight: '700' },

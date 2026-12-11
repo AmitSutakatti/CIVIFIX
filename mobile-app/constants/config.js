@@ -130,6 +130,19 @@ export function getStatusMeta(statusValue) {
   );
 }
 
+export function getPriorityMeta(priorityValue) {
+  const priority = typeof priorityValue === 'string'
+    ? priorityValue.toLowerCase()
+    : 'medium';
+  const priorities = {
+    urgent: { label: 'Urgent', color: '#991B1B', backgroundColor: '#FEE2E2' },
+    high: { label: 'High', color: '#B91C1C', backgroundColor: '#FEF2F2' },
+    medium: { label: 'Medium', color: '#B45309', backgroundColor: '#FEF3C7' },
+    low: { label: 'Low', color: '#047857', backgroundColor: '#D1FAE5' },
+  };
+  return priorities[priority] || priorities.medium;
+}
+
 export function getCategoryMeta(categoryValue) {
   return (
     COMPLAINT_CATEGORIES.find((c) => c.value === categoryValue) || {

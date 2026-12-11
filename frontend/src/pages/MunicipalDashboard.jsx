@@ -151,6 +151,16 @@ const MunicipalDashboard = () => {
     return colors[status] || 'bg-gray-100 text-gray-800';
   };
 
+  const getPriorityColor = (priority) => {
+    const colors = {
+      urgent: 'bg-red-100 text-red-900 border-red-300',
+      high: 'bg-orange-100 text-orange-800 border-orange-200',
+      medium: 'bg-yellow-100 text-yellow-800 border-yellow-200',
+      low: 'bg-green-100 text-green-800 border-green-200',
+    };
+    return colors[String(priority || 'medium').toLowerCase()] || colors.medium;
+  };
+
   const getCategoryLabel = getComplaintCategoryLabel;
 
   const handleLogout = () => {
@@ -283,6 +293,7 @@ const MunicipalDashboard = () => {
             setFilters={setFilters}
             onSelectComplaint={setSelectedComplaint}
             getStatusColor={getStatusColor}
+            getPriorityColor={getPriorityColor}
             getCategoryLabel={getCategoryLabel}
             municipalOffice={municipalOffice}
           />
@@ -376,6 +387,7 @@ const ComplaintsPanel = ({
   setFilters,
   onSelectComplaint,
   getStatusColor,
+  getPriorityColor,
   getCategoryLabel,
   municipalOffice,
 }) => {
@@ -422,6 +434,9 @@ const ComplaintsPanel = ({
                 Category
               </th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                Priority
+              </th>
+              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                 Location
               </th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -441,7 +456,7 @@ const ComplaintsPanel = ({
           <tbody className="bg-white divide-y divide-gray-200">
             {complaints.length === 0 ? (
               <tr>
-                <td colSpan="7" className="px-6 py-8 text-center text-gray-500">
+                <td colSpan="8" className="px-6 py-8 text-center text-gray-500">
                   No complaints found
                 </td>
               </tr>
@@ -453,6 +468,15 @@ const ComplaintsPanel = ({
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                     {getCategoryLabel(complaint.category)}
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    <span
+                      className={`px-2 py-1 text-xs font-medium rounded-full border ${getPriorityColor(
+                        complaint.priority
+                      )}`}
+                    >
+                      {String(complaint.priority || 'medium').toUpperCase()}
+                    </span>
                   </td>
                   <td className="px-6 py-4 text-sm text-gray-500">
                     <div className="flex items-center space-x-1">

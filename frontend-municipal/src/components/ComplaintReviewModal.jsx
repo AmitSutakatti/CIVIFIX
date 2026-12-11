@@ -68,6 +68,13 @@ const ComplaintReviewModal = ({
 
   const needsDecision = ['Submitted', 'Field-verification'].includes(complaint.status);
   const fv = complaint.fieldVerification || {};
+  const priorityStyles = {
+    urgent: 'bg-red-100 text-red-900 border-red-300',
+    high: 'bg-orange-100 text-orange-800 border-orange-200',
+    medium: 'bg-yellow-100 text-yellow-800 border-yellow-200',
+    low: 'bg-green-100 text-green-800 border-green-200',
+  };
+  const priority = String(complaint.priority || 'medium').toLowerCase();
 
   const run = async (fn, successMsg) => {
     try {
@@ -112,6 +119,18 @@ const ComplaintReviewModal = ({
             <div>
               <label className="text-sm font-medium text-gray-500">Status</label>
               <p className="text-gray-900">{complaint.status}</p>
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-500">Priority</label>
+              <p>
+                <span
+                  className={`inline-flex mt-1 px-2 py-1 text-xs font-medium rounded-full border ${
+                    priorityStyles[priority] || priorityStyles.medium
+                  }`}
+                >
+                  {priority.toUpperCase()}
+                </span>
+              </p>
             </div>
             <div>
               <label className="text-sm font-medium text-gray-500">Submitted</label>
