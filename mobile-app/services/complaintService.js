@@ -6,6 +6,17 @@
 import api, { buildComplaintFormData } from './api';
 
 export const complaintService = {
+  // POST /api/complaints/generate-description
+  generateDescription: async ({ category, title, description, additionalInfo }) => {
+    const res = await api.post('/complaints/generate-description', {
+      category,
+      title,
+      description,
+      additionalInfo,
+    });
+    return res.data.data.description;
+  },
+
   // POST /api/complaints  (multipart/form-data)
   create: async ({
     category,

@@ -52,3 +52,9 @@ Monitor your API usage:
 
 **Just wait a minute and try again!**
 
+## Mobile complaint-description drafting
+
+The mobile complaint form can request an AI-written description through the authenticated `POST /api/complaints/generate-description` endpoint. It uses `OPENAI_API_KEY` on the user backend, defaults to `gpt-4o-mini`, and limits each client to 10 requests per hour. Only the selected category and reporter-entered title, current description, and additional information are sent for drafting; the returned text should be reviewed before submission.
+
+The mobile app stores the editable complaint draft on the device and clears it after successful submission. No AI request occurs unless the citizen taps **Draft with AI**.
+

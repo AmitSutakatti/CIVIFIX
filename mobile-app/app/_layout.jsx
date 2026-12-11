@@ -11,7 +11,7 @@
 //   6. Registers for push notifications
 // ─────────────────────────────────────────────────────────────────────
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -22,6 +22,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 import { toastConfig } from '../components/ui/ToastConfig';
 import AppLoadingScreen from '../components/branding/AppLoadingScreen';
+import { hydrateComplaintDraft } from '../state/complaintDraft';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -57,12 +58,27 @@ export default function RootLayout() {
 // Separated so it can call useEffect inside a provider context
 function RootNavigator() {
   const { isLoading } = useAuth();
+  const [isDraftLoading, setIsDraftLoading] = useState(true);
 
   useEffect(() => {
     SplashScreen.hideAsync().catch(() => {});
   }, []);
 
-  if (isLoading) return <AppLoadingScreen />;
+  useEffect(() => {
+    let active = true;
+    hydrateComplaintDraft()
+      .catch((error) => {
+        console.error('[Complaint draft] Could not restore the local draft', error);
+      })
+      .finally(() => {
+        if (active) setIsDraftLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (isLoading || isDraftLoading) return <AppLoadingScreen />;
 
   return (
     <Stack screenOptions={{ headerShown: false }}>

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -14,10 +14,11 @@ import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowLeft, Pencil } from 'lucide-react-native';
+import { ArrowLeft, Pencil, Sparkles } from 'lucide-react-native';
 import { useAuth } from '../../context/AuthContext';
 import { CATEGORY_GROUPS, getComplaintCategory } from '../../constants/complaintCategories';
 import { complaintDetailsSchema, trimmedComplaintDetails } from '../../constants/complaintFormSchema';
+import { complaintService } from '../../services/complaintService';
 import StepProgress from '../../components/report/StepProgress';
 import CategoryIcon from '../../components/report/CategoryIcon';
 import { getComplaintDraft, updateComplaintDraft, useComplaintDraft } from '../../state/complaintDraft';
@@ -34,6 +35,8 @@ export default function ComplaintDetailsScreen() {
   const params = useLocalSearchParams();
   const { isAuthenticated, isLoading } = useAuth();
   const draft = useComplaintDraft();
+  const [generatingDescription, setGeneratingDescription] = useState(false);
+  const [aiMessage, setAiMessage] = useState('');
 
   useEffect(() => {
     const category = getComplaintCategory(firstParam(params.id));
@@ -47,7 +50,14 @@ export default function ComplaintDetailsScreen() {
   }, [params.id]);
 
   const saved = getComplaintDraft();
-  const { control, handleSubmit, watch, formState: { errors, isValid } } = useForm({
+  const {
+    control,
+    getValues,
+    handleSubmit,
+    setValue,
+    watch,
+    formState: { errors, isValid },
+  } = useForm({
     resolver: zodResolver(complaintDetailsSchema),
     mode: 'all',
     defaultValues: {
@@ -94,6 +104,47 @@ export default function ComplaintDetailsScreen() {
       },
     });
   });
+
+  const draftDescriptionWithAI = async () => {
+    if (generatingDescription) return;
+
+    const values = getValues();
+    const hasReporterDetails = [
+      values.title,
+      values.description,
+      values.additionalInfo,
+    ].some((value) => typeof value === 'string' && value.trim());
+    if (!hasReporterDetails) {
+      setAiMessage('Add a short observation in the title or additional information first.');
+      return;
+    }
+
+    setGeneratingDescription(true);
+    setAiMessage('');
+    try {
+      const generatedDescription = await complaintService.generateDescription({
+        category: draft.categoryId,
+        title: values.title,
+        description: values.description,
+        additionalInfo: values.additionalInfo,
+      });
+      setValue('description', generatedDescription, {
+        shouldDirty: true,
+        shouldTouch: true,
+        shouldValidate: true,
+      });
+      updateComplaintDraft({ description: generatedDescription });
+      setAiMessage('Draft ready. Review and edit it before continuing.');
+    } catch (error) {
+      setAiMessage(
+        error.response?.data?.message ||
+          error.userMessage ||
+          'AI could not draft the description. You can write it yourself.'
+      );
+    } finally {
+      setGeneratingDescription(false);
+    }
+  };
 
   if (isLoading) {
     return (
@@ -169,6 +220,21 @@ export default function ComplaintDetailsScreen() {
           error={errors.description}
           counter={`${description.length}/500`}
         >
+          <Pressable
+            onPress={draftDescriptionWithAI}
+            disabled={generatingDescription}
+            style={[styles.aiButton, generatingDescription && styles.aiButtonDisabled]}
+            accessibilityRole="button"
+          >
+            {generatingDescription ? (
+              <ActivityIndicator size="small" color={COLORS.primary} />
+            ) : (
+              <Sparkles size={16} color={COLORS.primary} />
+            )}
+            <Text style={styles.aiButtonText}>
+              {generatingDescription ? 'Drafting description...' : 'Draft with AI'}
+            </Text>
+          </Pressable>
           <Controller
             control={control}
             name="description"
@@ -186,6 +252,7 @@ export default function ComplaintDetailsScreen() {
               />
             )}
           />
+          {aiMessage ? <Text style={styles.aiMessage}>{aiMessage}</Text> : null}
         </Field>
 
         <Field
@@ -212,6 +279,9 @@ export default function ComplaintDetailsScreen() {
             )}
           />
         </Field>
+        <Text style={styles.localDraftNotice}>
+          Your complaint draft saves on this device as you edit it. Your details are sent to OpenAI only when you tap “Draft with AI.”
+        </Text>
       </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
@@ -311,6 +381,26 @@ const styles = StyleSheet.create({
   additional: { minHeight: 96 },
   inputError: { borderColor: COLORS.error },
   error: { marginTop: 4, color: COLORS.error, fontSize: 12 },
+  aiButton: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.xs,
+    marginBottom: SPACING.sm,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.primaryLight,
+  },
+  aiButtonDisabled: { opacity: 0.6 },
+  aiButtonText: { color: COLORS.primary, fontSize: 13, fontWeight: '700' },
+  aiMessage: { marginTop: SPACING.xs, color: COLORS.gray600, fontSize: 12, lineHeight: 18 },
+  localDraftNotice: {
+    marginTop: SPACING.lg,
+    color: COLORS.gray500,
+    fontSize: 12,
+    lineHeight: 18,
+  },
   footer: {
     paddingHorizontal: SPACING.base,
     paddingTop: SPACING.sm,
