@@ -243,6 +243,7 @@ export const login = async (req, res) => {
 
 export const requestPasswordReset = async (req, res) => {
   try {
+    console.info('[Auth] Password reset request received');
     const email = normalizeEmail(req.body?.email);
     if (!email) {
       return res.status(400).json({
@@ -254,6 +255,7 @@ export const requestPasswordReset = async (req, res) => {
     const user = await User.findOne({ email, role: 'user' })
       .select('+passwordResetCodeHash +passwordResetExpiresAt +passwordResetAttempts');
     if (!user) {
+      console.info('[Auth] Password reset skipped: no matching citizen account');
       return res.status(200).json({
         success: true,
         message: 'If an account exists for that email, a reset code will be sent.',
@@ -279,6 +281,7 @@ export const requestPasswordReset = async (req, res) => {
     );
 
     if (!delivery.success) {
+      console.error('[Auth] Password reset email was not accepted by the mail provider');
       clearResetCode(user);
       await user.save();
       return res.status(503).json({
@@ -287,6 +290,7 @@ export const requestPasswordReset = async (req, res) => {
       });
     }
 
+    console.info('[Auth] Password reset email accepted by the mail provider');
     return res.status(200).json({
       success: true,
       message: 'If an account exists for that email, a reset code will be sent.',
