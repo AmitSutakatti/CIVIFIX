@@ -94,9 +94,14 @@ export async function saveComplaintLetterPdf({ complaint, user, categoryLabel })
     throw new Error('A complaint ID is required to generate the letter.');
   }
 
-  const { uri: temporaryUri } = await Print.printToFileAsync({
+  const { base64 } = await Print.printToFileAsync({
     html: createLetterHtml({ complaint, user, categoryLabel }),
+    base64: true,
   });
+  if (!base64) {
+    throw new Error('PDF generation did not return file data.');
+  }
+
   const directory = new Directory(Paths.document, LETTER_DIRECTORY);
   if (!directory.exists) {
     directory.create({ intermediates: true, idempotent: true });
@@ -104,7 +109,8 @@ export async function saveComplaintLetterPdf({ complaint, user, categoryLabel })
 
   const fileName = `CivicFix_Complaint_${complaintId.replace(/[^a-zA-Z0-9_-]/g, '_')}_${Date.now()}.pdf`;
   const destination = new File(directory, fileName);
-  await new File(temporaryUri).copy(destination);
+  destination.create();
+  await destination.write(base64, { encoding: 'base64' });
 
   const entry = {
     complaintId,

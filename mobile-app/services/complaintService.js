@@ -3,7 +3,10 @@
 // All complaint-related API calls.
 // Wraps raw Axios responses into clean result objects.
 
-import api, { buildComplaintFormData } from './api';
+import api, {
+  buildComplaintFormData,
+  buildComplaintPhotoAnalysisFormData,
+} from './api';
 
 export const complaintService = {
   // POST /api/complaints/generate-description
@@ -15,6 +18,18 @@ export const complaintService = {
       additionalInfo,
     });
     return res.data.data.description;
+  },
+
+  analyzePhotos: async ({ category, title, description, additionalInfo, images }) => {
+    const formData = buildComplaintPhotoAnalysisFormData({
+      category,
+      title,
+      description,
+      additionalInfo,
+      images,
+    });
+    const res = await api.post('/complaints/analyze-photos', formData);
+    return res.data.data.photos;
   },
 
   // POST /api/complaints  (multipart/form-data)

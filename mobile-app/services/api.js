@@ -132,6 +132,46 @@ export function onTokenExpired(callback) {
 //     latitude, longitude, address, images });
 //   await complaintService.create(formData);
 //
+function appendComplaintImages(formData, images) {
+  if (images.length > 5) {
+    throw new Error('A complaint can include up to 5 photos.');
+  }
+
+  images.forEach((image, index) => {
+    if (!image?.uri) {
+      throw new Error('A selected photo is no longer accessible. Remove it and select it again.');
+    }
+    if (Number.isFinite(image.fileSize) && image.fileSize > 5 * 1024 * 1024) {
+      throw new Error('Each complaint photo must be 5 MB or smaller.');
+    }
+    formData.append('images', {
+      uri: image.uri,
+      type: image.mimeType || 'image/jpeg',
+      name: image.fileName || `photo_${index + 1}_${Date.now()}.jpg`,
+    });
+  });
+}
+
+export function buildComplaintPhotoAnalysisFormData({
+  category,
+  title,
+  description,
+  additionalInfo,
+  images = [],
+}) {
+  if (!category || !Array.isArray(images) || !images.length) {
+    throw new Error('Choose a complaint category and at least one photo to analyze.');
+  }
+
+  const formData = new FormData();
+  formData.append('category', category);
+  if (title?.trim()) formData.append('title', title.trim());
+  if (description?.trim()) formData.append('description', description.trim());
+  if (additionalInfo?.trim()) formData.append('additionalInfo', additionalInfo.trim());
+  appendComplaintImages(formData, images);
+  return formData;
+}
+
 export function buildComplaintFormData({
   category,
   title,
@@ -158,20 +198,8 @@ export function buildComplaintFormData({
   formData.append('longitude', String(longitude));
   if (address?.trim()) formData.append('address', address.trim());
 
-  images.forEach((image, index) => {
-    if (!image?.uri) {
-      throw new Error('A selected photo is no longer accessible. Remove it and select it again.');
-    }
-    if (Number.isFinite(image.fileSize) && image.fileSize > 5 * 1024 * 1024) {
-      throw new Error('Each complaint photo must be 5 MB or smaller.');
-    }
-    // image is an Expo ImagePicker asset: { uri, mimeType, fileName }
-    formData.append('images', {
-      uri: image.uri,
-      type: image.mimeType || 'image/jpeg',
-      name: image.fileName || `photo_${index + 1}_${Date.now()}.jpg`,
-    });
-  });
+  // image is an Expo ImagePicker asset: { uri, mimeType, fileName }
+  appendComplaintImages(formData, images);
 
   return formData;
 }

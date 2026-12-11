@@ -45,6 +45,8 @@ export default function ComplaintPhotosScreen() {
   const [busy, setBusy] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submissionComplete, setSubmissionComplete] = useState(false);
+  const [checkingPhotos, setCheckingPhotos] = useState(false);
+  const [photoAnalysis, setPhotoAnalysis] = useState({});
   const [message, setMessage] = useState('');
   const [continueMessage, setContinueMessage] = useState('');
   const submissionLock = useRef(false);
@@ -93,6 +95,7 @@ export default function ComplaintPhotosScreen() {
 
     if (added.length) {
       updateComplaintDraft({ images: [...existing, ...added] });
+      setPhotoAnalysis({});
     }
 
     const messages = [];
@@ -169,6 +172,11 @@ export default function ComplaintPhotosScreen() {
 
   const removePhoto = (photo) => {
     if (submitting) return;
+    setPhotoAnalysis((current) => {
+      const next = { ...current };
+      delete next[imageKey(photo)];
+      return next;
+    });
     updateComplaintDraft({
       images: photos.filter((item) => imageKey(item) !== imageKey(photo)),
     });
@@ -191,10 +199,60 @@ export default function ComplaintPhotosScreen() {
     }
 
     submissionLock.current = true;
-    setSubmitting(true);
     setMessage('');
     setContinueMessage('');
     try {
+      if (currentDraft.images?.length) {
+        setCheckingPhotos(true);
+        try {
+          const analysis = await complaintService.analyzePhotos({
+            category: currentDraft.categoryId,
+            title: currentDraft.title,
+            description: currentDraft.description,
+            additionalInfo: currentDraft.additionalInfo,
+            images: currentDraft.images,
+          });
+
+          const nextAnalysis = {};
+          const rejected = [];
+          (Array.isArray(analysis) ? analysis : []).forEach((result) => {
+            const photoIndex = Number.isInteger(result?.index)
+              ? result.index
+              : 0;
+            const photo = currentDraft.images[photoIndex];
+            if (!photo) return;
+            const key = imageKey(photo);
+            nextAnalysis[key] = result;
+            if (!result.accepted) rejected.push(photo);
+          });
+          setPhotoAnalysis(nextAnalysis);
+
+          if (rejected.length) {
+            setMessage(
+              `${rejected.length} photo${rejected.length === 1 ? ' needs' : 's need'} replacement. Remove the flagged photo${rejected.length === 1 ? '' : 's'} or choose a clearer, more relevant image.`
+            );
+            return;
+          }
+          setMessage(
+            `Photo check complete. ${currentDraft.images.length} photo${currentDraft.images.length === 1 ? '' : 's'} accepted.`
+          );
+        } catch (error) {
+          const status = error.response?.status;
+          const unavailableMessage =
+            error.response?.data?.message ||
+            error.userMessage ||
+            'Automatic photo checking is unavailable.';
+          setMessage(
+            status && [429, 502, 503].includes(status)
+              ? `${unavailableMessage} Continuing without AI photo checking.`
+              : unavailableMessage
+          );
+        } finally {
+          setCheckingPhotos(false);
+        }
+      }
+
+      setSubmitting(true);
       const response = await complaintService.create({
         category: currentDraft.categoryId,
         title: currentDraft.title,
@@ -276,17 +334,17 @@ export default function ComplaintPhotosScreen() {
 
         <View style={styles.actions}>
           <Pressable
-            style={[styles.actionButton, (busy || submitting) && styles.disabled]}
+            style={[styles.actionButton, (busy || submitting || checkingPhotos) && styles.disabled]}
             onPress={takePhoto}
-            disabled={busy || submitting}
+            disabled={busy || submitting || checkingPhotos}
           >
             {busy ? <ActivityIndicator color={COLORS.primary} /> : <Camera size={22} color={COLORS.primary} />}
             <Text style={styles.actionText}>Take Photo</Text>
           </Pressable>
           <Pressable
-            style={[styles.actionButton, (busy || submitting) && styles.disabled]}
+            style={[styles.actionButton, (busy || submitting || checkingPhotos) && styles.disabled]}
             onPress={chooseFromGallery}
-            disabled={busy || submitting}
+            disabled={busy || submitting || checkingPhotos}
           >
             {busy ? <ActivityIndicator color={COLORS.primary} /> : <Images size={22} color={COLORS.primary} />}
             <Text style={styles.actionText}>Choose from Gallery</Text>
@@ -296,6 +354,7 @@ export default function ComplaintPhotosScreen() {
         <View style={styles.countRow}>
           <Text style={styles.count}>{photoCountLabel(photos.length)}</Text>
           {busy ? <Text style={styles.processing}>Preparing photo...</Text> : null}
+          {checkingPhotos ? <Text style={styles.processing}>Checking photos...</Text> : null}
           {submitting ? <Text style={styles.processing}>Submitting complaint...</Text> : null}
         </View>
         {photos.length >= MAX_COMPLAINT_IMAGES ? (
@@ -316,13 +375,41 @@ export default function ComplaintPhotosScreen() {
                 <Pressable
                   style={styles.removeButton}
                   onPress={() => removePhoto(photo)}
-                  disabled={busy || submitting}
+                  disabled={busy || submitting || checkingPhotos}
                   accessibilityLabel={`Remove ${photo.fileName || 'photo'}`}
                   accessibilityRole="button"
                 >
                   <X size={16} color={COLORS.white} />
                 </Pressable>
                 <Text style={styles.fileName} numberOfLines={1}>{photo.fileName}</Text>
+                {photoAnalysis[imageKey(photo)] ? (
+                  <View
+                    style={[
+                      styles.analysisCard,
+                      photoAnalysis[imageKey(photo)].accepted
+                        ? styles.analysisAccepted
+                        : styles.analysisRejected,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.analysisStatus,
+                        photoAnalysis[imageKey(photo)].accepted
+                          ? styles.analysisStatusAccepted
+                          : styles.analysisStatusRejected,
+                      ]}
+                    >
+                      {photoAnalysis[imageKey(photo)].accepted
+                        ? 'Accepted'
+                        : 'Needs replacement'}
+                    </Text>
+                    <Text style={styles.analysisText} numberOfLines={3}>
+                      {photoAnalysis[imageKey(photo)].accepted
+                        ? photoAnalysis[imageKey(photo)].observations || 'This photo appears relevant.'
+                        : photoAnalysis[imageKey(photo)].reason || 'Choose a clearer, more relevant photo.'}
+                    </Text>
+                  </View>
+                ) : null}
               </View>
             ))}
           </View>
@@ -344,9 +431,9 @@ export default function ComplaintPhotosScreen() {
           }}
         >
           <Pressable
-            style={[styles.continueButton, (busy || submitting) && styles.disabled]}
+            style={[styles.continueButton, (busy || submitting || checkingPhotos) && styles.disabled]}
             onPress={continueWithDraft}
-            disabled={busy || submitting}
+            disabled={busy || submitting || checkingPhotos}
           >
             {submissionComplete ? (
               <>
@@ -357,6 +444,11 @@ export default function ComplaintPhotosScreen() {
               <>
                 <ActivityIndicator size="small" color={COLORS.white} />
                 <Text style={styles.continueText}>Submitting...</Text>
+              </>
+            ) : checkingPhotos ? (
+              <>
+                <ActivityIndicator size="small" color={COLORS.white} />
+                <Text style={styles.continueText}>Checking Photos...</Text>
               </>
             ) : (
               <Text style={styles.continueText}>Submit Complaint</Text>
@@ -434,6 +526,24 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(17, 24, 39, 0.78)',
   },
   fileName: { marginTop: 6, color: COLORS.gray600, fontSize: 12 },
+  analysisCard: {
+    marginTop: 6,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    padding: SPACING.sm,
+  },
+  analysisAccepted: {
+    borderColor: COLORS.success,
+    backgroundColor: '#ECFDF5',
+  },
+  analysisRejected: {
+    borderColor: COLORS.error,
+    backgroundColor: '#FEF2F2',
+  },
+  analysisStatus: { fontSize: 12, fontWeight: '800' },
+  analysisStatusAccepted: { color: COLORS.success },
+  analysisStatusRejected: { color: COLORS.error },
+  analysisText: { marginTop: 3, color: COLORS.gray700, fontSize: 11, lineHeight: 16 },
   empty: {
     minHeight: 180,
     marginTop: SPACING.sm,
