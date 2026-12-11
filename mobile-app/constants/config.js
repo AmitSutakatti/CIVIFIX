@@ -32,7 +32,14 @@ import { COMPLAINT_CATEGORY_OPTIONS } from './complaintCategories';
 // Set in .env.production  →  EXPO_PUBLIC_API_URL=https://api.yourcivicfix.com/api
 const FALLBACK_API_URL = 'https://userbackend-civifix.onrender.com/api';
 
-export const API_URL = process.env.EXPO_PUBLIC_API_URL || FALLBACK_API_URL;
+function normalizeApiUrl(url) {
+  const normalized = String(url || '').trim().replace(/\/+$/, '');
+  return normalized.endsWith('/api') ? normalized : `${normalized}/api`;
+}
+
+export const API_URL = normalizeApiUrl(
+  process.env.EXPO_PUBLIC_API_URL || FALLBACK_API_URL
+);
 
 // ── Uploads base URL ──────────────────────────────────────
 // Used ONLY for relative image paths (/uploads/filename.jpg).
