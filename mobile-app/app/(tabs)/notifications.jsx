@@ -61,6 +61,7 @@ export default function NotificationsScreen() {
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const { isAuthenticated } = useAuth();
+  const [isPullRefreshing, setIsPullRefreshing] = useState(false);
   const [markingId, setMarkingId] = useState(null);
   const [markingAll, setMarkingAll] = useState(false);
 
@@ -70,7 +71,6 @@ export default function NotificationsScreen() {
     isError,
     error,
     refetch,
-    isRefetching,
   } = useQuery({
     queryKey: ['notifications', 'list'],
     queryFn: notificationService.getNotifications,
@@ -82,6 +82,15 @@ export default function NotificationsScreen() {
       if (isAuthenticated) refetch();
     }, [isAuthenticated, refetch])
   );
+
+  const handleRefresh = useCallback(async () => {
+    setIsPullRefreshing(true);
+    try {
+      await refetch();
+    } finally {
+      setIsPullRefreshing(false);
+    }
+  }, [refetch]);
 
   const notifications = Array.isArray(data?.notifications) ? data.notifications : [];
   const unreadCount = Number.isFinite(data?.unreadCount)
@@ -171,8 +180,8 @@ export default function NotificationsScreen() {
         ]}
         refreshControl={
           <RefreshControl
-            refreshing={isRefetching && !isLoading}
-            onRefresh={refetch}
+            refreshing={isPullRefreshing}
+            onRefresh={handleRefresh}
             tintColor={COLORS.primary}
             colors={[COLORS.primary]}
           />

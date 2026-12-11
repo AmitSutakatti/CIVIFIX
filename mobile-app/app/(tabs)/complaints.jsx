@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -22,13 +22,13 @@ export default function ComplaintsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { isAuthenticated } = useAuth();
+  const [isPullRefreshing, setIsPullRefreshing] = useState(false);
   const {
     data: complaints = [],
     isLoading,
     isError,
     error,
     refetch,
-    isRefetching,
   } = useQuery({
     queryKey: ['complaints', 'mine'],
     queryFn: complaintService.getMyComplaints,
@@ -40,6 +40,15 @@ export default function ComplaintsScreen() {
       if (isAuthenticated) refetch();
     }, [isAuthenticated, refetch])
   );
+
+  const handleRefresh = useCallback(async () => {
+    setIsPullRefreshing(true);
+    try {
+      await refetch();
+    } finally {
+      setIsPullRefreshing(false);
+    }
+  }, [refetch]);
 
   const errorMessage =
     error?.userMessage || error?.response?.data?.message || 'Could not load your complaints.';
@@ -53,8 +62,8 @@ export default function ComplaintsScreen() {
         ]}
         refreshControl={
           <RefreshControl
-            refreshing={isRefetching && !isLoading}
-            onRefresh={refetch}
+            refreshing={isPullRefreshing}
+            onRefresh={handleRefresh}
             tintColor={COLORS.primary}
             colors={[COLORS.primary]}
           />

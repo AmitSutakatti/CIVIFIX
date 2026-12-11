@@ -47,12 +47,13 @@ export function AuthProvider({ children }) {
       const result = await authService.getMe();
       if (result.success) {
         setUser(result.user);
-      } else {
-        // Token is invalid/expired — clear it
+      } else if (result.status === 401) {
         await removeToken();
+      } else {
+        console.warn('[Auth] Could not verify stored session; retaining token:', result.message);
       }
-    } catch {
-      await removeToken();
+    } catch (error) {
+      console.warn('[Auth] Could not restore stored session:', error);
     } finally {
       setIsLoading(false);
     }

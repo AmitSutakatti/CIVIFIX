@@ -1,9 +1,10 @@
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
+import { normalizeEmail } from '../utils/email.js';
 
 // Generate JWT Token
-const generateToken = (id) => {
-  return jwt.sign({ id }, process.env.JWT_SECRET, {
+const generateToken = (user) => {
+  return jwt.sign({ id: user._id, tokenVersion: user.authTokenVersion || 0 }, process.env.JWT_SECRET, {
     expiresIn: process.env.JWT_EXPIRE || '30d',
   });
 };
@@ -16,7 +17,8 @@ export const signup = async (req, res) => {
     const { name, email, phone, password } = req.body;
 
     // Validation
-    if (!name || !email || !password) {
+    const normalizedEmail = normalizeEmail(email);
+    if (!name || !normalizedEmail || !password) {
       return res.status(400).json({
         success: false,
         message: 'Please provide name, email, and password',
@@ -24,7 +26,7 @@ export const signup = async (req, res) => {
     }
 
     // Check if user exists
-    const userExists = await User.findOne({ email });
+    const userExists = await User.findOne({ email: normalizedEmail });
     if (userExists) {
       return res.status(400).json({
         success: false,
@@ -35,14 +37,14 @@ export const signup = async (req, res) => {
     // Create user
     const user = await User.create({
       name,
-      email,
+      email: normalizedEmail,
       phone,
       password,
       role: 'user',
     });
 
     // Generate token
-    const token = generateToken(user._id);
+    const token = generateToken(user);
 
     res.status(201).json({
       success: true,
@@ -83,7 +85,8 @@ export const login = async (req, res) => {
     }
 
     // Check for user
-    const user = await User.findOne({ email }).select('+password');
+    const user = await User.findOne({ email: normalizeEmail(email) })
+      .select('+password +authTokenVersion');
     if (!user) {
       return res.status(401).json({
         success: false,
@@ -101,7 +104,7 @@ export const login = async (req, res) => {
     }
 
     // Generate token
-    const token = generateToken(user._id);
+    const token = generateToken(user);
 
     // Populate municipal office if MUNICIPAL_OFFICER
     let populatedUser = user;

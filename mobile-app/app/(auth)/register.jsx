@@ -24,11 +24,12 @@ import BrandLogo from '../../components/branding/BrandLogo';
 // Phone validation mirrors isValidMobile() in backend/utils/phone.js
 const registerSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters').max(60, 'Name is too long'),
-  email: z.string().email('Please enter a valid email address'),
+  email: z.string().trim().email('Please enter a valid email address')
+    .transform((email) => email.toLowerCase()),
   phone: z
     .string()
     .regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit Indian mobile number (starts with 6–9)'),
-  password: z.string().min(6, 'Password must be at least 6 characters'),
+  password: z.string().min(8, 'Password must be at least 8 characters'),
   confirmPassword: z.string(),
 }).refine((d) => d.password === d.confirmPassword, {
   message: 'Passwords do not match',
@@ -135,7 +136,7 @@ export default function RegisterScreen() {
             <Controller control={control} name="password" render={({ field: { onChange, onBlur, value } }) => (
               <InputRow icon={<Lock size={18} color={COLORS.gray400} />} error={!!errors.password}>
                 <TextInput
-                  style={styles.input} placeholder="At least 6 characters"
+                  style={styles.input} placeholder="At least 8 characters"
                   placeholderTextColor={COLORS.gray400}
                   secureTextEntry={!showPassword}
                   value={value} onChangeText={onChange} onBlur={onBlur}

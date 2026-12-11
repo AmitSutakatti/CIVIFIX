@@ -22,7 +22,7 @@ import BrandLogo from '../../components/branding/BrandLogo';
 
 // ── Validation schema ─────────────────────────────────────
 const loginSchema = z.object({
-  email: z.string().email('Please enter a valid email address'),
+  email: z.string().trim().email('Please enter a valid email address'),
   password: z.string().min(6, 'Password must be at least 6 characters'),
 });
 
@@ -138,6 +138,12 @@ export default function LoginScreen() {
             {errors.password && <Text style={styles.errorText}>{errors.password.message}</Text>}
           </View>
 
+          <Link href="/(auth)/forgot-password" asChild>
+            <TouchableOpacity style={styles.forgotPassword}>
+              <Text style={styles.link}>Forgot password?</Text>
+            </TouchableOpacity>
+          </Link>
+
           {/* Submit */}
           <TouchableOpacity
             style={[styles.btn, loading && styles.btnDisabled]}
@@ -203,4 +209,5 @@ const styles = StyleSheet.create({
   footer: { flexDirection: 'row', justifyContent: 'center', marginTop: SPACING.lg },
   footerText: { color: COLORS.gray500, fontSize: 14 },
   link: { color: COLORS.primary, fontWeight: '700', fontSize: 14 },
+  forgotPassword: { alignSelf: 'flex-end', marginTop: -4, marginBottom: SPACING.md },
 });

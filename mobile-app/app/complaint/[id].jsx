@@ -41,8 +41,6 @@ export default function ComplaintDetailScreen() {
     queryKey: ['complaint', id],
     queryFn: () => complaintService.getComplaint(id),
     enabled: Boolean(id && isAuthenticated),
-    staleTime: 0,
-    refetchOnMount: 'always',
   });
 
   if (isLoading) {

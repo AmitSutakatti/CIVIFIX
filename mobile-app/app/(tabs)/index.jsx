@@ -64,6 +64,7 @@ export default function HomeScreen() {
   const { user, isAuthenticated, refreshUser } = useAuth();
   const { unreadCount } = useNotificationCount();
   const firstName = user?.name?.split(' ')[0] || 'Citizen';
+  const [isPullRefreshing, setIsPullRefreshing] = useState(false);
   const [entranceAnimations] = useState(() =>
     Array.from({ length: 9 }, () => new Animated.Value(0))
   );
@@ -74,7 +75,6 @@ export default function HomeScreen() {
     isError,
     error,
     refetch,
-    isRefetching,
   } = useQuery({
     queryKey: ['complaints', 'mine'],
     queryFn: complaintService.getMyComplaints,
@@ -102,6 +102,15 @@ export default function HomeScreen() {
     }, [refreshUser, refetch])
   );
 
+  const handleRefresh = useCallback(async () => {
+    setIsPullRefreshing(true);
+    try {
+      await refetch();
+    } finally {
+      setIsPullRefreshing(false);
+    }
+  }, [refetch]);
+
   const stats = summarizeComplaints(complaints);
   const recent = complaints.slice(0, RECENT_LIMIT);
   const errorMessage = error?.userMessage || error?.response?.data?.message || 'Could not load your complaints.';
@@ -112,8 +121,8 @@ export default function HomeScreen() {
         contentContainerStyle={[styles.content, { paddingTop: insets.top + SPACING.base, paddingBottom: insets.bottom + 24 }]}
         refreshControl={
           <RefreshControl
-            refreshing={isRefetching && !isLoading}
-            onRefresh={refetch}
+            refreshing={isPullRefreshing}
+            onRefresh={handleRefresh}
             tintColor={COLORS.primary}
             colors={[COLORS.primary]}
           />

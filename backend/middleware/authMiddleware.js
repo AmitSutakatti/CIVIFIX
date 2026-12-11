@@ -58,7 +58,7 @@ export const protect = async (req, res, next) => {
             start = performance.now();
 
             req.user = await User.findById(decoded.id)
-                .select('-password');
+                .select('-password +authTokenVersion');
 
             dbTime = performance.now() - start;
 
@@ -68,6 +68,13 @@ export const protect = async (req, res, next) => {
                 return res.status(401).json({
                     success: false,
                     message: 'User not found',
+                });
+            }
+
+            if ((decoded.tokenVersion || 0) !== (req.user.authTokenVersion || 0)) {
+                return res.status(401).json({
+                    success: false,
+                    message: 'Session expired. Please sign in again.',
                 });
             }
 

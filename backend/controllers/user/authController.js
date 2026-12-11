@@ -8,14 +8,36 @@ import {
   REVIEW_CONFIG,
 } from '../../utils/complaintReview.js';
 import { isValidMobile, normalizePhone } from '../../utils/phone.js';
+import { normalizeEmail } from '../../utils/email.js';
 import { saveUpload } from '../../utils/imageStorage.js';
+import { sendEmail } from '../../services/emailService.js';
+import {
+  generatePasswordResetCode,
+  hashPasswordResetCode,
+  isPasswordResetCodeValid,
+} from '../../utils/passwordReset.js';
 
 // Generate JWT Token
-const generateToken = (id) => {
-  return jwt.sign({ id }, process.env.JWT_SECRET, {
+const generateToken = (user) => {
+  return jwt.sign({ id: user._id, tokenVersion: user.authTokenVersion || 0 }, process.env.JWT_SECRET, {
     expiresIn: process.env.JWT_EXPIRE || '30d',
   });
 };
+
+const clearResetCode = (user) => {
+  user.passwordResetCodeHash = undefined;
+  user.passwordResetExpiresAt = undefined;
+  user.passwordResetAttempts = 0;
+};
+
+const safeName = (name) =>
+  String(name || '').replace(/[&<>"']/g, (character) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  })[character]);
 
 // @desc    Register new user
 // @route   POST /api/auth/signup
@@ -23,11 +45,21 @@ const generateToken = (id) => {
 export const signup = async (req, res) => {
   try {
     const { name, email, phone, password } = req.body;
+    const normalizedName = typeof name === 'string' ? name.trim() : '';
+    const emailLower = normalizeEmail(email);
 
-    if (!name || !email || !phone || !password) {
+    if (!normalizedName || !emailLower || typeof phone !== 'string' || !phone.trim() ||
+      typeof password !== 'string' || !password) {
       return res.status(400).json({
         success: false,
         message: 'Please provide name, email, phone number, and password',
+      });
+    }
+
+    if (password.length < 8) {
+      return res.status(400).json({
+        success: false,
+        message: 'Password must be at least 8 characters',
       });
     }
 
@@ -38,10 +70,9 @@ export const signup = async (req, res) => {
       });
     }
 
-    const emailLower = email.toLowerCase().trim();
     const userExists = await User.findOne({ email: emailLower });
     if (userExists) {
-      return res.status(400).json({
+      return res.status(409).json({
         success: false,
         message: 'User already exists with this email',
       });
@@ -57,7 +88,7 @@ export const signup = async (req, res) => {
     const bonusPoints = awardBonus ? REVIEW_CONFIG.registrationBonusPoints : 0;
 
     const user = await User.create({
-      name,
+      name: normalizedName,
       email: emailLower,
       phone: normalized,
       phoneNormalized: normalized,
@@ -67,7 +98,7 @@ export const signup = async (req, res) => {
       registrationBonusAwarded: awardBonus,
     });
 
-    const token = generateToken(user._id);
+    const token = generateToken(user);
 
     res.status(201).json({
       success: true,
@@ -96,10 +127,22 @@ export const signup = async (req, res) => {
       },
     });
   } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: 'User already exists with this email',
+      });
+    }
+    if (error.name === 'ValidationError') {
+      return res.status(400).json({
+        success: false,
+        message: 'Please check the provided registration details',
+      });
+    }
+    console.error('[Auth] Signup failed:', error);
     res.status(500).json({
       success: false,
       message: 'Error registering user',
-      error: error.message,
     });
   }
 };
@@ -112,7 +155,8 @@ export const login = async (req, res) => {
     const { email, password } = req.body;
 
     // Validation
-    if (!email || !password) {
+    if (typeof email !== 'string' || !email.trim() ||
+      typeof password !== 'string' || !password) {
       return res.status(400).json({
         success: false,
         message: 'Please provide email and password',
@@ -120,7 +164,8 @@ export const login = async (req, res) => {
     }
 
     // Check for user
-    const user = await User.findOne({ email }).select('+password');
+    const user = await User.findOne({ email: normalizeEmail(email) })
+      .select('+password +authTokenVersion');
     if (!user) {
       return res.status(401).json({
         success: false,
@@ -143,7 +188,7 @@ export const login = async (req, res) => {
     }
 
     // Generate token
-    const token = generateToken(user._id);
+    const token = generateToken(user);
 
     // Populate municipal office if MUNICIPAL_OFFICER
     let populatedUser = user;
@@ -188,10 +233,140 @@ export const login = async (req, res) => {
       },
     });
   } catch (error) {
+    console.error('[Auth] Login failed:', error);
     res.status(500).json({
       success: false,
       message: 'Error logging in',
-      error: error.message,
+    });
+  }
+};
+
+export const requestPasswordReset = async (req, res) => {
+  try {
+    const email = normalizeEmail(req.body?.email);
+    if (!email) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide a valid email address',
+      });
+    }
+
+    const user = await User.findOne({ email, role: 'user' })
+      .select('+passwordResetCodeHash +passwordResetExpiresAt +passwordResetAttempts');
+    if (!user) {
+      return res.status(200).json({
+        success: true,
+        message: 'If an account exists for that email, a reset code will be sent.',
+      });
+    }
+
+    const code = generatePasswordResetCode();
+    user.passwordResetCodeHash = hashPasswordResetCode(
+      email,
+      code,
+      process.env.JWT_SECRET
+    ).toString('hex');
+    user.passwordResetExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
+    user.passwordResetAttempts = 0;
+    await user.save();
+
+    const escapedName = safeName(user.name);
+    const delivery = await sendEmail(
+      email,
+      'CivicFix password reset code',
+      `<p>Hello ${escapedName},</p><p>Your CivicFix password reset code is <strong>${code}</strong>.</p><p>This code expires in 10 minutes. If you did not request this, you can ignore this email.</p>`,
+      `Hello ${user.name}, your CivicFix password reset code is ${code}. It expires in 10 minutes. If you did not request this, ignore this email.`
+    );
+
+    if (!delivery.success) {
+      clearResetCode(user);
+      await user.save();
+      return res.status(503).json({
+        success: false,
+        message: 'Password reset email is temporarily unavailable. Please try again later.',
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'If an account exists for that email, a reset code will be sent.',
+    });
+  } catch (error) {
+    console.error('[Auth] Password reset request failed:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Could not start password reset. Please try again later.',
+    });
+  }
+};
+
+export const confirmPasswordReset = async (req, res) => {
+  try {
+    const email = normalizeEmail(req.body?.email);
+    const { code, password } = req.body || {};
+    if (!email || typeof code !== 'string' || !/^\d{6}$/.test(code) ||
+      typeof password !== 'string' || password.length < 8) {
+      return res.status(400).json({
+        success: false,
+        message: 'Enter the six-digit code and a password of at least 8 characters.',
+      });
+    }
+
+    const user = await User.findOne({ email, role: 'user' })
+      .select('+password +authTokenVersion +passwordResetCodeHash +passwordResetExpiresAt +passwordResetAttempts');
+
+    if (!user?.passwordResetCodeHash || !user.passwordResetExpiresAt ||
+      user.passwordResetExpiresAt.getTime() <= Date.now()) {
+      if (user?.passwordResetCodeHash) {
+        clearResetCode(user);
+        await user.save();
+      }
+      return res.status(400).json({
+        success: false,
+        message: 'The reset code is invalid or expired. Request a new code.',
+      });
+    }
+
+    if ((user.passwordResetAttempts || 0) >= 5) {
+      clearResetCode(user);
+      await user.save();
+      return res.status(429).json({
+        success: false,
+        message: 'Too many incorrect codes. Request a new reset code.',
+      });
+    }
+
+    const codeIsValid = isPasswordResetCodeValid(
+      email,
+      code,
+      user.passwordResetCodeHash,
+      process.env.JWT_SECRET
+    );
+
+    if (!codeIsValid) {
+      user.passwordResetAttempts = (user.passwordResetAttempts || 0) + 1;
+      if (user.passwordResetAttempts >= 5) clearResetCode(user);
+      await user.save();
+      return res.status(400).json({
+        success: false,
+        message: 'The reset code is invalid or expired. Request a new code.',
+      });
+    }
+
+    user.password = password;
+    user.authTokenVersion = (user.authTokenVersion || 0) + 1;
+    clearResetCode(user);
+    await user.save();
+
+    return res.status(200).json({
+      success: true,
+      message: 'Password updated. Please sign in with your new password.',
+    });
+  } catch (error) {
+    console.error('[Auth] Password reset confirmation failed:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Could not reset password. Please try again later.',
     });
   }
 };

@@ -47,7 +47,40 @@ export const authService = {
           demeritPoints: data.demeritPoints,
         };
       }
-      return { success: false, message: data.message || 'Login failed' };
+      return {
+        success: false,
+        message: data.message || error.userMessage || 'Login failed',
+      };
+    }
+  },
+
+  requestPasswordReset: async (email) => {
+    try {
+      const res = await api.post('/auth/password-reset/request', { email });
+      return { success: true, message: res.data.message };
+    } catch (error) {
+      return {
+        success: false,
+        message:
+          error.response?.data?.message ||
+          error.userMessage ||
+          'Could not request a password reset. Please try again.',
+      };
+    }
+  },
+
+  confirmPasswordReset: async (email, code, password) => {
+    try {
+      const res = await api.post('/auth/password-reset/confirm', { email, code, password });
+      return { success: true, message: res.data.message };
+    } catch (error) {
+      return {
+        success: false,
+        message:
+          error.response?.data?.message ||
+          error.userMessage ||
+          'Could not reset your password. Please try again.',
+      };
     }
   },
 
@@ -57,7 +90,14 @@ export const authService = {
       const res = await api.get('/auth/me');
       return { success: true, user: res.data.data.user };
     } catch (error) {
-      return { success: false, message: error.response?.data?.message || 'Failed to fetch profile' };
+      return {
+        success: false,
+        status: error.response?.status,
+        message:
+          error.response?.data?.message ||
+          error.userMessage ||
+          'Failed to fetch profile',
+      };
     }
   },
 };
