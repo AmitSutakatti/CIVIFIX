@@ -26,6 +26,7 @@ test('generates a complaint description through Groq', async (t) => {
   const previousApiKey = process.env.GROQ_API_KEY;
   const previousModel = process.env.GROQ_DESCRIPTION_MODEL;
   const previousFetch = globalThis.fetch;
+  const generatedDescription = 'Observed issue details. '.repeat(30).trim();
   let request;
 
   process.env.GROQ_API_KEY = 'test-groq-key';
@@ -43,7 +44,7 @@ test('generates a complaint description through Groq', async (t) => {
             index: 0,
             message: {
               role: 'assistant',
-              content: 'There is a pothole near the bus stop.',
+              content: generatedDescription,
             },
             finish_reason: 'stop',
           },
@@ -71,11 +72,51 @@ test('generates a complaint description through Groq', async (t) => {
   );
 
   assert.equal(response.statusCode, 200);
-  assert.equal(response.body.data.description, 'There is a pothole near the bus stop.');
+  assert.equal(response.body.data.description, generatedDescription);
+  assert.ok(generatedDescription.length > 500);
   assert.equal(request.url, 'https://api.groq.com/openai/v1/chat/completions');
   assert.equal(new Headers(request.options.headers).get('authorization'), 'Bearer test-groq-key');
   assert.equal(request.body.model, 'openai/gpt-oss-20b');
   assert.match(JSON.stringify(request.body), /Near the bus stop/);
+  assert.match(request.body.messages[0].content, /4-6 sentences/);
+  assert.equal(request.body.max_completion_tokens, 550);
+});
+
+test('rejects Groq descriptions over the complaint field limit', async (t) => {
+  const previousApiKey = process.env.GROQ_API_KEY;
+  const previousFetch = globalThis.fetch;
+
+  process.env.GROQ_API_KEY = 'test-groq-key';
+  globalThis.fetch = async () =>
+    new Response(
+      JSON.stringify({
+        id: 'test-completion',
+        object: 'chat.completion',
+        created: 0,
+        model: 'openai/gpt-oss-20b',
+        choices: [
+          {
+            index: 0,
+            message: { role: 'assistant', content: 'x'.repeat(1001) },
+            finish_reason: 'stop',
+          },
+        ],
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    );
+  t.after(() => {
+    restoreEnvironment('GROQ_API_KEY', previousApiKey);
+    globalThis.fetch = previousFetch;
+  });
+
+  const response = createResponse();
+  await generateComplaintDescription(
+    { body: { category: 'road', title: 'Pothole' } },
+    response
+  );
+
+  assert.equal(response.statusCode, 502);
+  assert.match(response.body.message, /under 1000 characters/);
 });
 
 test('returns a clear response when Groq quota is exhausted', async (t) => {

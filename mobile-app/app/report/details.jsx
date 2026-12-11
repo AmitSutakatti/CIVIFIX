@@ -218,7 +218,7 @@ export default function ComplaintDetailsScreen() {
         <Field
           label="Complaint description"
           error={errors.description}
-          counter={`${description.length}/500`}
+          counter={`${description.length}/1000`}
         >
           <Pressable
             onPress={draftDescriptionWithAI}
@@ -243,7 +243,7 @@ export default function ComplaintDetailsScreen() {
                 value={value}
                 onChangeText={onChange}
                 onBlur={onBlur}
-                maxLength={500}
+                maxLength={1000}
                 multiline
                 textAlignVertical="top"
                 placeholder="What is wrong, who is affected, and how long it has been happening?"

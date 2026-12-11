@@ -14,7 +14,7 @@ function requiredText(min, max, label) {
 
 export const complaintDetailsSchema = z.object({
   title: requiredText(5, 100, 'Title'),
-  description: requiredText(20, 500, 'Description'),
+  description: requiredText(20, 1000, 'Description'),
   additionalInfo: z
     .string()
     .max(300, 'Additional information must be 300 characters or fewer'),

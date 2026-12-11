@@ -32,12 +32,18 @@ test('rejects unsupported categories and empty details', () => {
 });
 
 test('rejects overlong or non-text reporter details', () => {
+  const maxLengthDescription = normalizeComplaintDescriptionInput({
+    category: 'road',
+    description: 'x'.repeat(1000),
+  });
+  assert.equal(maxLengthDescription.value.description.length, 1000);
+
   assert.match(
     normalizeComplaintDescriptionInput({
       category: 'road',
-      description: 'x'.repeat(501),
+      description: 'x'.repeat(1001),
     }).error,
-    /500 characters/
+    /1000 characters/
   );
   assert.match(
     normalizeComplaintDescriptionInput({
