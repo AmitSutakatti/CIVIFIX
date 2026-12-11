@@ -21,6 +21,30 @@ import {
   REVIEW_CONFIG,
 } from '../../utils/complaintReview.js';
 
+const sendComplaintVerificationEmailInBackground = (email, emailData) => {
+  setImmediate(() => {
+    Promise.resolve()
+      .then(() => sendComplaintVerificationEmail(email, emailData))
+      .then((result) => {
+        if (result?.success) {
+          console.info('[Verify Complaint] Background email sent successfully');
+        } else if (result?.fallback) {
+          console.warn('[Verify Complaint] Background email used fallback mode');
+        } else {
+          console.error(
+            `[Verify Complaint] Background email delivery failed: ${result?.error || 'unknown error'}`
+          );
+        }
+      })
+      .catch((error) => {
+        const code = typeof error?.code === 'string' ? error.code : error?.name || 'unknown';
+        console.error(
+          `[Verify Complaint] Background email delivery failed (code: ${code})`
+        );
+      });
+  });
+};
+
 // Helper function to calculate distance between two points (Haversine formula)
 function calculateDistance(lat1, lon1, lat2, lon2) {
   const R = 6371; // Radius of the Earth in km
@@ -460,14 +484,9 @@ export const verifyComplaint = async (req, res) => {
         });
       }
 
-      // Send email notification to the complainant (if email exists)
+      // Send email notification without delaying the verification response.
       const userEmail = complaint.user?.email;
-      console.log(`[Verify Complaint] 📧 Attempting to send email notification`);
-      console.log(`[Verify Complaint] User ID: ${complaint.user?._id}`);
-      console.log(`[Verify Complaint] User Name: ${complaint.user?.name || 'N/A'}`);
-      console.log(`[Verify Complaint] User Email: ${userEmail || 'NOT PROVIDED'}`);
-      console.log(`[Verify Complaint] Priority: ${complaint.priority}`);
-      
+
       if (userEmail) {
         const municipalOffice = officer.municipalOffice;
         const complaintId = complaint._id.toString().slice(-6);
@@ -485,27 +504,9 @@ export const verifyComplaint = async (req, res) => {
           resolutionTime: resolutionTime,
           rewardPointsAwarded: reward?.rewardPointsAwarded || 0,
         };
-        
-        console.log(`[Verify Complaint] 📤 Calling sendComplaintVerificationEmail function...`);
-        try {
-          const emailResult = await sendComplaintVerificationEmail(userEmail, emailData);
-          console.log(`[Verify Complaint] 📥 Email Result:`, emailResult);
-          
-          if (emailResult.success) {
-            console.log(`[Verify Complaint] ✅ Email sent successfully! Message ID: ${emailResult.messageId}`);
-          } else if (emailResult.fallback) {
-            console.warn(`[Verify Complaint] ⚠️ EmailJS not configured, using fallback mode`);
-          } else {
-            console.error(`[Verify Complaint] ❌ Email failed: ${emailResult.error}`);
-            console.error(`[Verify Complaint] Raw error: ${emailResult.rawError || 'N/A'}`);
-          }
-        } catch (emailError) {
-          console.error('[Verify Complaint] ❌ Exception while sending email:', emailError.message);
-          console.error('[Verify Complaint] Stack:', emailError.stack);
-        }
+        sendComplaintVerificationEmailInBackground(userEmail, emailData);
       } else {
-        console.warn(`[Verify Complaint] ⚠️ No email address found for user: ${complaint.user?._id}`);
-        console.warn(`[Verify Complaint] User object:`, JSON.stringify(complaint.user, null, 2));
+        console.warn('[Verify Complaint] Email skipped because the complainant has no email address');
       }
     } else if (action === 'reject') {
       complaint.status = 'Closed';

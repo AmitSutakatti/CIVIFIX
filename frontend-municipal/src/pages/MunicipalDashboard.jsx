@@ -130,12 +130,15 @@ const MunicipalDashboard = () => {
   };
 
   const handleVerify = async (action, reason = '') => {
+    const complaintId = selectedComplaint?._id;
+    if (!complaintId) return;
+
+    setShowVerifyModal(false);
+    setSelectedComplaint(null);
+    setReviewDetail(null);
     try {
-      await municipalAPI.verifyComplaint(selectedComplaint._id, { action, reason });
+      await municipalAPI.verifyComplaint(complaintId, { action, reason });
       toast.success(`Complaint ${action === 'verify' ? 'verified' : 'rejected'} successfully`);
-      setShowVerifyModal(false);
-      setSelectedComplaint(null);
-      setReviewDetail(null);
       fetchDashboardData();
     } catch (error) {
       toast.error(error.response?.data?.message || 'Failed to update complaint');
