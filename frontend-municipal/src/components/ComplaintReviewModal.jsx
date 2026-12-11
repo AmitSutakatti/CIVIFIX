@@ -245,7 +245,7 @@ const ComplaintReviewModal = ({
             </div>
           )}
 
-          <div className="flex flex-wrap gap-2 pt-4 border-t">
+          <div className="complaint-review-actions flex flex-wrap gap-1.5 pt-4 border-t">
             {needsDecision && (
               <>
                 <button

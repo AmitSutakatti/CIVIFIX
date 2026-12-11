@@ -18,6 +18,10 @@
   .btn-secondary {
     @apply bg-gray-200 text-gray-800 px-4 py-2 rounded-lg font-medium hover:bg-gray-300 transition-colors duration-200;
   }
+
+  .complaint-review-actions button {
+    @apply px-3 py-1.5 text-sm;
+  }
   
   .input-field {
     @apply w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none transition-all;
