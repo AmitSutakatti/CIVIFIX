@@ -4,6 +4,7 @@ import dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { buildComplaintSubmissionEmail } from '../templates/complaintSubmissionEmail.js';
+import { hasAcceptedRecipient } from '../utils/emailDelivery.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -87,6 +88,11 @@ const sendViaNodemailer = async (to, subject, htmlBody, textBody) => {
 
   try {
     const info = await createTransporter(false).sendMail(mail);
+    if (!hasAcceptedRecipient(info)) {
+      const error = new Error('SMTP server did not accept the recipient');
+      error.code = 'EENVELOPE';
+      throw error;
+    }
     return {
       success: true,
       messageId: info.messageId,
@@ -101,6 +107,11 @@ const sendViaNodemailer = async (to, subject, htmlBody, textBody) => {
       '[Email] SMTP TLS certificate could not be verified (often Windows antivirus HTTPS scanning). Retrying with relaxed TLS for this send only.'
     );
     const info = await createTransporter(true).sendMail(mail);
+    if (!hasAcceptedRecipient(info)) {
+      const deliveryError = new Error('SMTP server did not accept the recipient');
+      deliveryError.code = 'EENVELOPE';
+      throw deliveryError;
+    }
     return {
       success: true,
       messageId: info.messageId,
