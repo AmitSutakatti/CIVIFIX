@@ -12,6 +12,26 @@ import {
 } from '../../constants/complaintCategories.js';
 import { sendComplaintSubmissionEmail } from '../../services/emailService.js';
 
+const sendComplaintConfirmationInBackground = (email, complaint) => {
+  setImmediate(() => {
+    Promise.resolve()
+      .then(() => sendComplaintSubmissionEmail(email, complaint))
+      .then((emailResult) => {
+        if (!emailResult?.success) {
+          console.warn(
+            `[Complaint] Confirmation email delivery failed for complaint ${complaint._id}: ${emailResult?.error || 'unknown error'}`
+          );
+        }
+      })
+      .catch((error) => {
+        const code = typeof error?.code === 'string' ? error.code : 'unknown';
+        console.error(
+          `[Complaint] Confirmation email delivery failed for complaint ${complaint._id} (code: ${code})`
+        );
+      });
+  });
+};
+
 // @desc    Create new complaint
 // @route   POST /api/complaints
 // @access  Private
@@ -117,22 +137,9 @@ export const createComplaint = async (req, res) => {
 
     const registeredEmail =
       typeof req.user.email === 'string' ? req.user.email.trim() : '';
-    let emailConfirmationSent = false;
+    const emailConfirmationQueued = Boolean(registeredEmail);
     if (registeredEmail) {
-      try {
-        const emailResult = await sendComplaintSubmissionEmail(registeredEmail, complaint);
-        emailConfirmationSent = emailResult?.success === true;
-        if (!emailConfirmationSent) {
-          console.warn(
-            `[Complaint] Confirmation email delivery failed for complaint ${complaint._id}: ${emailResult?.error || 'unknown error'}`
-          );
-        }
-      } catch (error) {
-        const code = typeof error?.code === 'string' ? error.code : 'unknown';
-        console.error(
-          `[Complaint] Confirmation email delivery failed for complaint ${complaint._id} (code: ${code})`
-        );
-      }
+      sendComplaintConfirmationInBackground(registeredEmail, complaint);
     } else {
       console.warn(`[Complaint] Confirmation email skipped for complaint ${complaint._id}: no registered email`);
     }
@@ -149,7 +156,7 @@ export const createComplaint = async (req, res) => {
         requiresReview: review.requiresReview,
         reviewFlags: review.flags,
         reviewNotice,
-        emailConfirmationSent,
+        emailConfirmationQueued,
       },
     });
   } catch (error) {

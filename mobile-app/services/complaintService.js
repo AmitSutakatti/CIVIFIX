@@ -28,7 +28,7 @@ export const complaintService = {
       images,
     });
     const res = await api.post('/complaints', formData);
-    return res.data; // Includes emailConfirmationSent in data after successful creation.
+    return res.data;
   },
 
   // GET /api/complaints/my
