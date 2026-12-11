@@ -32,6 +32,10 @@ app.get('/assets/civicfix-user-logo.png', (_req, res) => {
   res.sendFile(path.join(__dirname, '../assets/userlogo.png'), { maxAge: '7d' });
 });
 
+app.get('/assets/civicfix-team-logo.png', (_req, res) => {
+  res.sendFile(path.join(__dirname, 'assets/civifixteamlogo.png'), { maxAge: '7d' });
+});
+
 // Serve uploaded images
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 

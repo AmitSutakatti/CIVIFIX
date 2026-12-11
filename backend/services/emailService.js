@@ -24,6 +24,9 @@ const EMAILJS_PASSWORD_RESET_TEMPLATE_ID =
   process.env.EMAILJS_PASSWORD_RESET_TEMPLATE_ID?.trim();
 const EMAILJS_PUBLIC_KEY = process.env.EMAILJS_PUBLIC_KEY?.trim();
 const EMAILJS_PRIVATE_KEY = process.env.EMAILJS_PRIVATE_KEY?.trim();
+const EMAIL_PUBLIC_BASE_URL = (
+  process.env.EMAIL_PUBLIC_BASE_URL || 'https://civifix-1.onrender.com'
+).trim().replace(/\/api\/?$/i, '').replace(/\/+$/, '');
 
 const TEAM_LOGO_PATH = [
   path.join(__dirname, '../assets/civifixteamlogo.png'),
@@ -139,13 +142,17 @@ const sendViaEmailJS = async (to, subject, htmlBody, templateId) => {
     throw error;
   }
 
+  const emailJsHtmlBody = String(htmlBody || '').replaceAll(
+    `cid:${TEAM_LOGO_CID}`,
+    `${EMAIL_PUBLIC_BASE_URL}/assets/civicfix-team-logo.png`
+  );
   const response = await emailjs.send(
     EMAILJS_SERVICE_ID,
     templateId,
     {
       to_email: to,
       subject,
-      message: htmlBody,
+      message: emailJsHtmlBody,
     },
     {
       publicKey: EMAILJS_PUBLIC_KEY,
@@ -164,6 +171,35 @@ const sendViaEmailJS = async (to, subject, htmlBody, templateId) => {
     messageId: response.text,
     provider: 'emailjs',
   };
+};
+
+const sendWithEmailJS = async (to, subject, htmlBody, options) => {
+  if (!isEmailJsConfigured) {
+    console.warn('[Email] EmailJS is not configured');
+    return {
+      success: false,
+      error: 'EmailJS is not configured',
+      provider: 'emailjs',
+    };
+  }
+
+  try {
+    const requestedTemplateId =
+      typeof options.emailJsTemplateId === 'string'
+        ? options.emailJsTemplateId.trim()
+        : '';
+    const templateId = requestedTemplateId || EMAILJS_TEMPLATE_ID;
+    const result = await sendViaEmailJS(to, subject, htmlBody, templateId);
+    console.log(`[Email] Sent via EmailJS: ${result.messageId}`);
+    return result;
+  } catch (error) {
+    logEmailFailure('EmailJS API', error);
+    return {
+      success: false,
+      error: 'Email delivery failed',
+      provider: 'emailjs',
+    };
+  }
 };
 
 const logEmailFailure = (provider, error) => {
@@ -197,6 +233,11 @@ export const sendEmail = async (to, subject, htmlBody, textBody, options = {}) =
     return { success: false, error: 'Invalid email format' };
   }
 
+  if (options.provider === 'emailjs') {
+    console.log('[Email] EmailJS selected as the delivery provider');
+    return sendWithEmailJS(to, subject, htmlBody, options);
+  }
+
   let smtpError;
   try {
     if (isSmtpConfigured) {
@@ -219,21 +260,7 @@ export const sendEmail = async (to, subject, htmlBody, textBody, options = {}) =
     };
   }
 
-  try {
-    const templateId = Object.hasOwn(options, 'emailJsTemplateId')
-      ? options.emailJsTemplateId
-      : EMAILJS_TEMPLATE_ID;
-    const result = await sendViaEmailJS(to, subject, htmlBody, templateId);
-    console.log(`[Email] Sent via EmailJS: ${result.messageId}`);
-    return result;
-  } catch (error) {
-    logEmailFailure('EmailJS API', error);
-    return {
-      success: false,
-      error: 'Email delivery failed',
-      provider: 'emailjs',
-    };
-  }
+  return sendWithEmailJS(to, subject, htmlBody, options);
 };
 
 export const sendComplaintSubmissionEmail = async (to, complaint) => {
@@ -373,7 +400,7 @@ export const sendComplaintVerificationEmail = async (to, complaintData) => {
     </html>
   `;
 
-  return sendEmail(to, subject, htmlBody);
+  return sendEmail(to, subject, htmlBody, undefined, { provider: 'emailjs' });
 };
 
 const wrapHtml = (title, inner) => `

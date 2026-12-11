@@ -40,6 +40,10 @@ app.use(cors({
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+app.get('/assets/civicfix-team-logo.png', (_req, res) => {
+  res.sendFile(path.join(__dirname, 'assets/civifixteamlogo.png'), { maxAge: '7d' });
+});
+
 // Serve uploaded images (shared with other portals)
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 

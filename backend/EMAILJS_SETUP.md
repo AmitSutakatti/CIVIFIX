@@ -153,10 +153,13 @@ The user, municipal/officer, and contractor APIs use the shared `services/emailS
 - `EMAILJS_TEMPLATE_ID`
 - `EMAILJS_PUBLIC_KEY`
 - `EMAILJS_PRIVATE_KEY`
+- `EMAIL_PUBLIC_BASE_URL` (optional; public backend origin used for email images, without `/api`)
 
 The template must use **To Email** `{{to_email}}`, **Subject** `{{subject}}`, and **Content** `{{{message}}}`. Set `EMAILJS_PASSWORD_RESET_TEMPLATE_ID` on the user API and contractor API, which mount the user authentication routes. It can be the same ID as `EMAILJS_TEMPLATE_ID` if you want one template for all email types.
 
-The mail service attempts SMTP first and uses EmailJS if SMTP is unavailable or rejects delivery. No separate EmailJS code is required in the officer or contractor server. Contractor assignment and approval emails are triggered by the municipal/officer API, so configure EmailJS on that Render service too.
+Complaint-verification and Top Civix reward-leaderboard emails are configured to use EmailJS directly. Other notifications continue to try SMTP first and use EmailJS if SMTP is unavailable or rejects delivery. Contractor assignment and approval emails are triggered by the municipal/officer API, so configure EmailJS on that Render service too.
+
+The EmailJS adapter replaces inline `cid:` team-logo references with a public image URL. `EMAIL_PUBLIC_BASE_URL` is optional and should be the public backend origin (without `/api`); it defaults to `https://civifix-1.onrender.com`.
 
 In Render, open each service → **Environment** → add/update the variables → **Save, and deploy**. Do not put EmailJS private keys in the mobile app or share them in chat.
 

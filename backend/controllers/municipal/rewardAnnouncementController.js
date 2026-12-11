@@ -142,7 +142,9 @@ const dispatchPendingRecipients = async (announcement, { allowResend = false } =
           eventTime: announcement.eventTime,
           message: announcement.message,
         });
-        delivery = await sendEmail(citizen.email, subject, html, text);
+        delivery = await sendEmail(citizen.email, subject, html, text, {
+          provider: 'emailjs',
+        });
       }
     } catch (error) {
       console.error('[Reward announcement] Email delivery failed:', error.message);
