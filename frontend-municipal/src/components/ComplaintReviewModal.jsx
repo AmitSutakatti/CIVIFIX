@@ -85,7 +85,7 @@ const ComplaintReviewModal = ({
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg max-w-2xl w-full max-h-[75vh] flex flex-col overflow-hidden p-5">
+      <div className="bg-white rounded-lg max-w-2xl w-full max-h-[70vh] flex flex-col overflow-hidden p-5">
         <div className="flex shrink-0 items-center justify-between mb-4">
           <div>
             <h3 className="text-xl font-bold text-gray-900">
