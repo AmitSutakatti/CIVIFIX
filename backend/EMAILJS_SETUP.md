@@ -135,3 +135,28 @@ node scripts/testEmailJS.js your-email@example.com
 - Official Docs: https://www.emailjs.com/docs/
 - Node.js Guide: https://www.emailjs.com/docs/nodejs/
 
+## Password reset template
+
+Password reset emails use `EMAILJS_PASSWORD_RESET_TEMPLATE_ID`. You can make a separate template for resets, or set it to the same template ID as `EMAILJS_TEMPLATE_ID` to use one template for all email types.
+
+- **To Email:** `{{to_email}}`
+- **Subject:** `{{subject}}`
+- **Content:** `{{{message}}}`
+
+The backend supplies the email's HTML body through `{{{message}}}`, including the CivicFix-branded reset design and hosted logo. If using a separate reset template, set its ID as `EMAILJS_PASSWORD_RESET_TEMPLATE_ID`; otherwise, set that variable to the same ID as `EMAILJS_TEMPLATE_ID`.
+
+## Enable EmailJS on Render services
+
+The user, municipal/officer, and contractor APIs use the shared `services/emailService.js`. Configure the following variables separately in the Render Environment settings for each backend service that sends email:
+
+- `EMAILJS_SERVICE_ID`
+- `EMAILJS_TEMPLATE_ID`
+- `EMAILJS_PUBLIC_KEY`
+- `EMAILJS_PRIVATE_KEY`
+
+The template must use **To Email** `{{to_email}}`, **Subject** `{{subject}}`, and **Content** `{{{message}}}`. Set `EMAILJS_PASSWORD_RESET_TEMPLATE_ID` on the user API and contractor API, which mount the user authentication routes. It can be the same ID as `EMAILJS_TEMPLATE_ID` if you want one template for all email types.
+
+The mail service attempts SMTP first and uses EmailJS if SMTP is unavailable or rejects delivery. No separate EmailJS code is required in the officer or contractor server. Contractor assignment and approval emails are triggered by the municipal/officer API, so configure EmailJS on that Render service too.
+
+In Render, open each service → **Environment** → add/update the variables → **Save, and deploy**. Do not put EmailJS private keys in the mobile app or share them in chat.
+

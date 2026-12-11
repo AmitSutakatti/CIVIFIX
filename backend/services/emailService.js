@@ -1,5 +1,6 @@
 import fs from 'fs';
 import nodemailer from 'nodemailer';
+import emailjs from '@emailjs/nodejs';
 import dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -17,6 +18,12 @@ const SMTP_SECURE = process.env.SMTP_SECURE === 'true' || SMTP_PORT === 465;
 const SMTP_USER = process.env.SMTP_USER?.trim();
 const SMTP_PASS = process.env.SMTP_PASS?.trim();
 const SMTP_FROM = process.env.SMTP_FROM?.trim() || SMTP_USER;
+const EMAILJS_SERVICE_ID = process.env.EMAILJS_SERVICE_ID?.trim();
+const EMAILJS_TEMPLATE_ID = process.env.EMAILJS_TEMPLATE_ID?.trim();
+const EMAILJS_PASSWORD_RESET_TEMPLATE_ID =
+  process.env.EMAILJS_PASSWORD_RESET_TEMPLATE_ID?.trim();
+const EMAILJS_PUBLIC_KEY = process.env.EMAILJS_PUBLIC_KEY?.trim();
+const EMAILJS_PRIVATE_KEY = process.env.EMAILJS_PRIVATE_KEY?.trim();
 
 const TEAM_LOGO_PATH = [
   path.join(__dirname, '../assets/civifixteamlogo.png'),
@@ -29,6 +36,11 @@ const TEAM_LOGO_HTML = TEAM_LOGO_PATH
   : `<div style="font-size:24px;font-weight:bold;">CIVICFIX</div>`;
 
 const isSmtpConfigured = Boolean(SMTP_USER && SMTP_PASS);
+const isEmailJsConfigured = Boolean(
+  EMAILJS_SERVICE_ID &&
+  EMAILJS_PUBLIC_KEY &&
+  EMAILJS_PRIVATE_KEY
+);
 
 const htmlToText = (html) =>
   String(html || '')
@@ -120,19 +132,58 @@ const sendViaNodemailer = async (to, subject, htmlBody, textBody) => {
   }
 };
 
+const sendViaEmailJS = async (to, subject, htmlBody, templateId) => {
+  if (!templateId) {
+    const error = new Error('EmailJS template is not configured');
+    error.code = 'EMAILJS_TEMPLATE_NOT_CONFIGURED';
+    throw error;
+  }
+
+  const response = await emailjs.send(
+    EMAILJS_SERVICE_ID,
+    templateId,
+    {
+      to_email: to,
+      subject,
+      message: htmlBody,
+    },
+    {
+      publicKey: EMAILJS_PUBLIC_KEY,
+      privateKey: EMAILJS_PRIVATE_KEY,
+    }
+  );
+
+  if (!Number.isInteger(response.status) || response.status < 200 || response.status >= 300) {
+    const error = new Error('EmailJS did not accept the email');
+    error.status = response.status;
+    throw error;
+  }
+
+  return {
+    success: true,
+    messageId: response.text,
+    provider: 'emailjs',
+  };
+};
+
 const logEmailFailure = (provider, error) => {
   const code = typeof error?.code === 'string' ? error.code : 'unknown';
   const responseCode = Number.isInteger(error?.responseCode)
     ? `, response: ${error.responseCode}`
-    : '';
+    : Number.isInteger(error?.status)
+      ? `, status: ${error.status}`
+      : '';
   const syscall = typeof error?.syscall === 'string' ? `, syscall: ${error.syscall}` : '';
-  console.error(`[Email] ${provider} delivery failed (code: ${code}${responseCode}${syscall})`);
+  const target = provider === 'Nodemailer SMTP' && error?.syscall === 'connect'
+    ? `, target: ${SMTP_HOST}:${SMTP_PORT}`
+    : '';
+  console.error(`[Email] ${provider} delivery failed (code: ${code}${responseCode}${syscall}${target})`);
 };
 
 /**
  * Send an email notification through Nodemailer SMTP.
  */
-export const sendEmail = async (to, subject, htmlBody, textBody) => {
+export const sendEmail = async (to, subject, htmlBody, textBody, options = {}) => {
   console.log('[Email] Attempting to send email');
 
   if (!to) {
@@ -146,21 +197,41 @@ export const sendEmail = async (to, subject, htmlBody, textBody) => {
     return { success: false, error: 'Invalid email format' };
   }
 
-  if (!isSmtpConfigured) {
-    console.warn('[Email] SMTP is not configured; email not sent');
-    return { success: false, error: 'SMTP not configured', provider: 'nodemailer' };
+  let smtpError;
+  try {
+    if (isSmtpConfigured) {
+      const result = await sendViaNodemailer(to, subject, htmlBody, textBody);
+      console.log(`[Email] Sent via Nodemailer: ${result.messageId}`);
+      return result;
+    }
+    console.warn('[Email] SMTP is not configured');
+  } catch (error) {
+    logEmailFailure('Nodemailer SMTP', error);
+    smtpError = error;
+  }
+
+  if (!isEmailJsConfigured) {
+    console.warn('[Email] EmailJS fallback is not configured');
+    return {
+      success: false,
+      error: smtpError ? 'SMTP delivery failed' : 'No email provider is configured',
+      provider: smtpError ? 'nodemailer' : undefined,
+    };
   }
 
   try {
-    const result = await sendViaNodemailer(to, subject, htmlBody, textBody);
-    console.log(`[Email] Sent via Nodemailer: ${result.messageId}`);
+    const templateId = Object.hasOwn(options, 'emailJsTemplateId')
+      ? options.emailJsTemplateId
+      : EMAILJS_TEMPLATE_ID;
+    const result = await sendViaEmailJS(to, subject, htmlBody, templateId);
+    console.log(`[Email] Sent via EmailJS: ${result.messageId}`);
     return result;
   } catch (error) {
-    logEmailFailure('Nodemailer SMTP', error);
+    logEmailFailure('EmailJS API', error);
     return {
       success: false,
-      error: 'SMTP delivery failed',
-      provider: 'nodemailer',
+      error: 'Email delivery failed',
+      provider: 'emailjs',
     };
   }
 };

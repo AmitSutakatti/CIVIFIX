@@ -39,6 +39,48 @@ const safeName = (name) =>
     "'": '&#39;',
   })[character]);
 
+const passwordResetEmailHtml = (name, code) => {
+  const publicBaseUrl = (
+    process.env.EMAIL_PUBLIC_BASE_URL || 'https://civifix-1.onrender.com'
+  ).trim().replace(/\/+$/, '');
+  const logoUrl = `${publicBaseUrl}/assets/civicfix-user-logo.png`;
+
+  return `<!doctype html>
+<html lang="en">
+  <body style="margin:0;padding:24px 12px;background:#f2f5fa;font-family:Arial,Helvetica,sans-serif;color:#203047;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:16px;overflow:hidden;">
+      <tr>
+        <td align="center" style="padding:28px 24px;background:#103b64;">
+          <img src="${logoUrl}" width="88" height="88" alt="CivicFix" style="display:block;width:88px;height:88px;border-radius:14px;background:#ffffff;object-fit:contain;">
+          <p style="margin:14px 0 0;color:#ffffff;font-size:12px;font-weight:bold;letter-spacing:2px;">CIVICFIX ACCOUNT SECURITY</p>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding:32px 28px 28px;">
+          <p style="margin:0 0 8px;color:#516176;font-size:15px;">Hello ${name},</p>
+          <h1 style="margin:0 0 14px;color:#103b64;font-size:25px;line-height:1.25;">Reset your password</h1>
+          <p style="margin:0 0 22px;color:#516176;font-size:15px;line-height:1.6;">Use this one-time code to choose a new password for your CivicFix account.</p>
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+            <tr>
+              <td align="center" style="padding:18px 12px;border:1px solid #f4d28a;border-radius:12px;background:#fff8e8;">
+                <span style="color:#103b64;font-size:32px;font-weight:bold;letter-spacing:9px;">${code}</span>
+              </td>
+            </tr>
+          </table>
+          <p style="margin:20px 0 8px;color:#516176;font-size:14px;line-height:1.6;">This code expires in <strong>10 minutes</strong>. If you didn’t request a reset, you can safely ignore this email.</p>
+          <p style="margin:0;padding:14px 16px;border-left:4px solid #f5a623;background:#f7f9fc;color:#516176;font-size:13px;line-height:1.5;">For your security, never share this code. CivicFix will never ask you to send it to anyone.</p>
+        </td>
+      </tr>
+      <tr>
+        <td align="center" style="padding:18px 24px;background:#f7f9fc;color:#718096;font-size:12px;line-height:1.5;">
+          This is an automated CivicFix account-security email. Please do not reply.
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`;
+};
+
 // @desc    Register new user
 // @route   POST /api/auth/signup
 // @access  Public
@@ -276,8 +318,9 @@ export const requestPasswordReset = async (req, res) => {
     const delivery = await sendEmail(
       email,
       'CivicFix password reset code',
-      `<p>Hello ${escapedName},</p><p>Your CivicFix password reset code is <strong>${code}</strong>.</p><p>This code expires in 10 minutes. If you did not request this, you can ignore this email.</p>`,
-      `Hello ${user.name}, your CivicFix password reset code is ${code}. It expires in 10 minutes. If you did not request this, ignore this email.`
+      passwordResetEmailHtml(escapedName, code),
+      `Hello ${user.name}, your CivicFix password reset code is ${code}. It expires in 10 minutes. If you did not request this, ignore this email.`,
+      { emailJsTemplateId: process.env.EMAILJS_PASSWORD_RESET_TEMPLATE_ID?.trim() || '' }
     );
 
     if (!delivery.success) {
