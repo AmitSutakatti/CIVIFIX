@@ -5,7 +5,7 @@ import {
 
 const DESCRIPTION_FIELDS = [
   ['title', 100, 'Title'],
-  ['description', 1000, 'Description'],
+  ['description', 1500, 'Description'],
   ['additionalInfo', 300, 'Additional information'],
 ];
 

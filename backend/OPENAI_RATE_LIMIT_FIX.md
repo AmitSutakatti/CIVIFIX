@@ -54,7 +54,7 @@ Monitor your API usage:
 
 ## Mobile Groq complaint-description drafting
 
-The mobile complaint form requests a description through the authenticated `POST /api/complaints/generate-description` endpoint. Configure `GROQ_API_KEY` on the user backend; the endpoint defaults to `openai/gpt-oss-20b`, configurable with `GROQ_DESCRIPTION_MODEL`, and limits each client to 10 requests per hour. Groq Free plan model access and rate limits depend on the account; verify the selected model and plan in Groq Console before relying on zero-cost use. Generated descriptions target 600-900 characters and the form accepts up to 1000.
+The mobile complaint form requests a description through the authenticated `POST /api/complaints/generate-description` endpoint. Configure `GROQ_API_KEY` on the user backend; the endpoint defaults to `openai/gpt-oss-20b`, configurable with `GROQ_DESCRIPTION_MODEL`, and limits each client to 10 requests per hour. Groq Free plan model access and rate limits depend on the account; verify the selected model and plan in Groq Console before relying on zero-cost use. Generated descriptions target 800-1200 characters and the form accepts up to 1500.
 
 Only the selected category and reporter-entered title, current description, and additional information are sent for drafting. The mobile app stores the editable complaint draft on-device and clears it after successful submission. No AI request occurs unless the citizen taps **Draft with AI**.
 
