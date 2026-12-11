@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -17,6 +17,11 @@ import { complaintService } from '../../services/complaintService';
 import { COLORS, RADIUS, SPACING } from '../../constants/theme';
 import { formatComplaintDate } from '../../utils/dashboardStats';
 import BrandLogo from '../../components/branding/BrandLogo';
+import {
+  getSavedComplaintLetter,
+  saveComplaintLetterPdf,
+  shareComplaintLetter,
+} from '../../services/complaintLetterPdf';
 
 function firstParam(value) {
   return Array.isArray(value) ? value[0] : value;
@@ -29,8 +34,11 @@ export default function ComplaintDetailScreen() {
   const notice = firstParam(params.notice);
   const submitted = firstParam(params.submitted) === 'true';
   const insets = useSafeAreaInsets();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const [failedImages, setFailedImages] = useState({});
+  const [savedLetter, setSavedLetter] = useState(null);
+  const [isSavingLetter, setIsSavingLetter] = useState(false);
+  const [letterMessage, setLetterMessage] = useState({ complaintId: null, text: '' });
   const {
     data: complaint,
     isLoading,
@@ -42,6 +50,63 @@ export default function ComplaintDetailScreen() {
     queryFn: () => complaintService.getComplaint(id),
     enabled: Boolean(id && isAuthenticated),
   });
+
+  useEffect(() => {
+    let active = true;
+    if (!id) return () => { active = false; };
+
+    getSavedComplaintLetter(id)
+      .then((letter) => {
+        if (active) setSavedLetter(letter);
+      })
+      .catch((loadError) => {
+        console.error('[Complaint letter] Could not load saved PDF:', loadError);
+        if (active) {
+          setLetterMessage({
+            complaintId: String(id),
+            text: 'Could not check for a saved PDF. You can still generate a new one.',
+          });
+        }
+      });
+
+    return () => { active = false; };
+  }, [id]);
+
+  const handleSaveLetter = async () => {
+    if (!complaint || isSavingLetter) return;
+    setIsSavingLetter(true);
+    const complaintId = String(complaint._id || complaint.id);
+    setLetterMessage({ complaintId, text: '' });
+    try {
+      const letter = await saveComplaintLetterPdf({
+        complaint,
+        user,
+        categoryLabel: getCategoryMeta(complaint.category).label,
+      });
+      setSavedLetter(letter);
+      setLetterMessage({ complaintId, text: 'PDF letter saved on this device.' });
+    } catch (saveError) {
+      console.error('[Complaint letter] Could not generate or save PDF:', saveError);
+      setLetterMessage({ complaintId, text: 'The PDF could not be generated or saved. Please try again.' });
+    } finally {
+      setIsSavingLetter(false);
+    }
+  };
+
+  const handleShareLetter = async () => {
+    const complaintId = String(complaint?._id || complaint?.id || '');
+    if (!savedLetter || savedLetter.complaintId !== complaintId) return;
+    setLetterMessage({ complaintId, text: '' });
+    try {
+      await shareComplaintLetter(savedLetter.uri);
+    } catch (shareError) {
+      console.error('[Complaint letter] Could not share saved PDF:', shareError);
+      setLetterMessage({
+        complaintId,
+        text: shareError.message || 'The PDF could not be shared.',
+      });
+    }
+  };
 
   if (isLoading) {
     return (
@@ -68,6 +133,9 @@ export default function ComplaintDetailScreen() {
 
   const category = getCategoryMeta(complaint.category);
   const status = getStatusMeta(complaint.status);
+  const complaintId = String(complaint._id || complaint.id);
+  const currentSavedLetter = savedLetter?.complaintId === complaintId ? savedLetter : null;
+  const currentLetterMessage = letterMessage.complaintId === complaintId ? letterMessage.text : '';
   const images = Array.isArray(complaint.images) ? complaint.images : [];
   const history = Array.isArray(complaint.statusHistory) ? [...complaint.statusHistory].reverse() : [];
 
@@ -120,6 +188,38 @@ export default function ComplaintDetailScreen() {
           {complaint.location?.latitude}, {complaint.location?.longitude}
         </Text>
         <Text style={styles.muted}>Submitted {formatComplaintDate(complaint.createdAt)}</Text>
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.sectionTitle}>Formal letter PDF</Text>
+        <Text style={styles.body}>
+          Create a letter addressed to the Municipal Office and signed with your account name
+          {user?.name ? `, ${user.name}` : ''}. The PDF is stored on this device.
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          disabled={isSavingLetter}
+          style={[styles.letterButton, isSavingLetter && styles.disabledButton]}
+          onPress={handleSaveLetter}
+        >
+          {isSavingLetter ? (
+            <ActivityIndicator color={COLORS.white} />
+          ) : (
+            <Text style={styles.letterButtonText}>
+              {currentSavedLetter ? 'Generate and save a new PDF' : 'Generate and save PDF'}
+            </Text>
+          )}
+        </Pressable>
+        {currentSavedLetter ? (
+          <Pressable
+            accessibilityRole="button"
+            style={styles.shareButton}
+            onPress={handleShareLetter}
+          >
+            <Text style={styles.shareButtonText}>Share or export saved PDF</Text>
+          </Pressable>
+        ) : null}
+        {currentLetterMessage ? <Text style={styles.letterMessage}>{currentLetterMessage}</Text> : null}
       </View>
 
       {images.length ? (
@@ -195,6 +295,26 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primary,
   },
   dashboardButtonText: { color: COLORS.white, fontWeight: '700' },
+  letterButton: {
+    marginTop: SPACING.md,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.primary,
+  },
+  disabledButton: { opacity: 0.65 },
+  letterButtonText: { color: COLORS.white, fontWeight: '700' },
+  shareButton: {
+    marginTop: SPACING.sm,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.gray100,
+  },
+  shareButtonText: { color: COLORS.gray900, fontWeight: '700' },
+  letterMessage: { marginTop: SPACING.sm, color: COLORS.gray600, lineHeight: 20 },
   notice: {
     padding: SPACING.md,
     borderRadius: RADIUS.md,

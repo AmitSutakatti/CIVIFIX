@@ -63,7 +63,8 @@
           "color": "#1A56DB",
           "sounds": []
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": false
