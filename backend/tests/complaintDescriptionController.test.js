@@ -22,23 +22,30 @@ function restoreEnvironment(name, value) {
   else process.env[name] = value;
 }
 
-test('generates a complaint description through Gemini', async (t) => {
-  const previousApiKey = process.env.GEMINI_API_KEY;
-  const previousModel = process.env.GEMINI_DESCRIPTION_MODEL;
+test('generates a complaint description through Groq', async (t) => {
+  const previousApiKey = process.env.GROQ_API_KEY;
+  const previousModel = process.env.GROQ_DESCRIPTION_MODEL;
   const previousFetch = globalThis.fetch;
   let request;
 
-  process.env.GEMINI_API_KEY = 'test-gemini-key';
-  delete process.env.GEMINI_DESCRIPTION_MODEL;
+  process.env.GROQ_API_KEY = 'test-groq-key';
+  delete process.env.GROQ_DESCRIPTION_MODEL;
   globalThis.fetch = async (url, options) => {
     request = { url: String(url), options, body: JSON.parse(options.body) };
     return new Response(
       JSON.stringify({
-        candidates: [
+        id: 'test-completion',
+        object: 'chat.completion',
+        created: 0,
+        model: 'openai/gpt-oss-20b',
+        choices: [
           {
-            content: {
-              parts: [{ text: 'There is a pothole near the bus stop.' }],
+            index: 0,
+            message: {
+              role: 'assistant',
+              content: 'There is a pothole near the bus stop.',
             },
+            finish_reason: 'stop',
           },
         ],
       }),
@@ -46,8 +53,8 @@ test('generates a complaint description through Gemini', async (t) => {
     );
   };
   t.after(() => {
-    restoreEnvironment('GEMINI_API_KEY', previousApiKey);
-    restoreEnvironment('GEMINI_DESCRIPTION_MODEL', previousModel);
+    restoreEnvironment('GROQ_API_KEY', previousApiKey);
+    restoreEnvironment('GROQ_DESCRIPTION_MODEL', previousModel);
     globalThis.fetch = previousFetch;
   });
 
@@ -65,30 +72,32 @@ test('generates a complaint description through Gemini', async (t) => {
 
   assert.equal(response.statusCode, 200);
   assert.equal(response.body.data.description, 'There is a pothole near the bus stop.');
-  assert.match(request.url, /models\/gemini-4-hydrogen:generateContent/);
+  assert.equal(request.url, 'https://api.groq.com/openai/v1/chat/completions');
+  assert.equal(new Headers(request.options.headers).get('authorization'), 'Bearer test-groq-key');
+  assert.equal(request.body.model, 'openai/gpt-oss-20b');
   assert.match(JSON.stringify(request.body), /Near the bus stop/);
 });
 
-test('returns a clear response when Gemini quota is exhausted', async (t) => {
-  const previousApiKey = process.env.GEMINI_API_KEY;
+test('returns a clear response when Groq quota is exhausted', async (t) => {
+  const previousApiKey = process.env.GROQ_API_KEY;
   const previousFetch = globalThis.fetch;
   const previousConsoleError = console.error;
 
-  process.env.GEMINI_API_KEY = 'test-gemini-key';
+  process.env.GROQ_API_KEY = 'test-groq-key';
   console.error = () => {};
   globalThis.fetch = async () =>
     new Response(
       JSON.stringify({
         error: {
-          code: 429,
-          status: 'RESOURCE_EXHAUSTED',
-          message: 'Quota exceeded',
+          message: 'Rate limit exceeded',
+          type: 'rate_limit_error',
+          code: 'rate_limit_exceeded',
         },
       }),
       { status: 429, headers: { 'Content-Type': 'application/json' } }
     );
   t.after(() => {
-    restoreEnvironment('GEMINI_API_KEY', previousApiKey);
+    restoreEnvironment('GROQ_API_KEY', previousApiKey);
     globalThis.fetch = previousFetch;
     console.error = previousConsoleError;
   });
@@ -100,19 +109,19 @@ test('returns a clear response when Gemini quota is exhausted', async (t) => {
   );
 
   assert.equal(response.statusCode, 429);
-  assert.match(response.body.message, /Gemini quota or rate limit/);
+  assert.match(response.body.message, /Groq free-plan quota or rate limit/);
 });
 
-test('requires a Gemini API key', async (t) => {
-  const previousApiKey = process.env.GEMINI_API_KEY;
+test('requires a Groq API key', async (t) => {
+  const previousApiKey = process.env.GROQ_API_KEY;
   const previousFetch = globalThis.fetch;
 
-  process.env.GEMINI_API_KEY = '';
+  process.env.GROQ_API_KEY = '';
   globalThis.fetch = async () => {
-    throw new Error('Gemini should not be called without a key');
+    throw new Error('Groq should not be called without a key');
   };
   t.after(() => {
-    restoreEnvironment('GEMINI_API_KEY', previousApiKey);
+    restoreEnvironment('GROQ_API_KEY', previousApiKey);
     globalThis.fetch = previousFetch;
   });
 
@@ -123,5 +132,5 @@ test('requires a Gemini API key', async (t) => {
   );
 
   assert.equal(response.statusCode, 503);
-  assert.match(response.body.message, /Gemini description drafting is not configured/);
+  assert.match(response.body.message, /Groq description drafting is not configured/);
 });

@@ -280,7 +280,7 @@ export default function ComplaintDetailsScreen() {
           />
         </Field>
         <Text style={styles.localDraftNotice}>
-          Your draft saves on this device. Details go to Gemini only when you tap “Draft with AI.” Google may use free-tier content to improve its products, so avoid sensitive personal information.
+          Your draft saves on this device. Details are sent to Groq only when you tap “Draft with AI.” Avoid including sensitive personal information.
         </Text>
       </ScrollView>
 

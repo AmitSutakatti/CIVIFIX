@@ -1,4 +1,4 @@
-import { GoogleGenAI } from '@google/genai';
+import OpenAI from 'openai';
 import { normalizeComplaintDescriptionInput } from '../../utils/complaintDescription.js';
 
 const SYSTEM_INSTRUCTION =
@@ -10,27 +10,32 @@ export const generateComplaintDescription = async (req, res) => {
     return res.status(400).json({ success: false, message: input.error });
   }
 
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  const apiKey = process.env.GROQ_API_KEY?.trim();
   if (!apiKey) {
     return res.status(503).json({
       success: false,
-      message: 'Gemini description drafting is not configured. You can enter the description yourself.',
+      message: 'Groq description drafting is not configured. You can enter the description yourself.',
     });
   }
 
   try {
-    const gemini = new GoogleGenAI({ apiKey });
-    const response = await gemini.models.generateContent({
-      model: process.env.GEMINI_DESCRIPTION_MODEL?.trim() || 'gemini-4-hydrogen',
-      contents: JSON.stringify(input.value),
-      config: {
-        systemInstruction: SYSTEM_INSTRUCTION,
-        maxOutputTokens: 180,
-        temperature: 0.2,
-      },
+    const groq = new OpenAI({
+      apiKey,
+      baseURL: 'https://api.groq.com/openai/v1',
+      fetch: globalThis.fetch,
+      maxRetries: 0,
+    });
+    const completion = await groq.chat.completions.create({
+      model: process.env.GROQ_DESCRIPTION_MODEL?.trim() || 'openai/gpt-oss-20b',
+      messages: [
+        { role: 'system', content: SYSTEM_INSTRUCTION },
+        { role: 'user', content: JSON.stringify(input.value) },
+      ],
+      max_completion_tokens: 300,
+      temperature: 0.2,
     });
 
-    const description = response.text?.trim();
+    const description = completion.choices[0]?.message?.content?.trim();
     if (!description || description.length > 500) {
       return res.status(502).json({
         success: false,
@@ -45,25 +50,25 @@ export const generateComplaintDescription = async (req, res) => {
   } catch (error) {
     const status = Number.isInteger(error?.status) ? error.status : null;
     const code = status ? `HTTP_${status}` : error?.name || 'unknown';
-    console.error(`[Gemini complaint description] Generation failed (code: ${code})`);
+    console.error(`[Groq complaint description] Generation failed (code: ${code})`);
 
     if (status === 429) {
       return res.status(429).json({
         success: false,
-        message: 'Gemini quota or rate limit reached. Please try again later or check your Google AI Studio usage.',
+        message: 'Groq free-plan quota or rate limit reached. Check your Groq Console limits and try again later.',
       });
     }
 
     if (status === 401 || status === 403) {
       return res.status(503).json({
         success: false,
-        message: 'Gemini API access is not available. Check the backend API key and Google AI Studio project.',
+        message: 'Groq API access is not available. Check GROQ_API_KEY and the Groq Console plan/model access.',
       });
     }
 
     return res.status(502).json({
       success: false,
-      message: 'Gemini could not draft the description right now. Please write it yourself or try again.',
+      message: 'Groq could not draft the description right now. Please write it yourself or try again.',
     });
   }
 };

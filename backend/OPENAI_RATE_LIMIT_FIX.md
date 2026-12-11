@@ -52,9 +52,9 @@ Monitor your API usage:
 
 **Just wait a minute and try again!**
 
-## Mobile Gemini complaint-description drafting
+## Mobile Groq complaint-description drafting
 
-The mobile complaint form requests a description through the authenticated `POST /api/complaints/generate-description` endpoint. Configure `GEMINI_API_KEY` on the user backend; the endpoint defaults to `gemini-4-hydrogen`, configurable with `GEMINI_DESCRIPTION_MODEL`, and limits each client to 10 requests per hour. Gemini free-tier access and quotas depend on the Google AI Studio project and may change. Google may use free-tier content to improve its products, so reporters should avoid sensitive personal information.
+The mobile complaint form requests a description through the authenticated `POST /api/complaints/generate-description` endpoint. Configure `GROQ_API_KEY` on the user backend; the endpoint defaults to `openai/gpt-oss-20b`, configurable with `GROQ_DESCRIPTION_MODEL`, and limits each client to 10 requests per hour. Groq Free plan model access and rate limits depend on the account; verify the selected model and plan in Groq Console before relying on zero-cost use.
 
 Only the selected category and reporter-entered title, current description, and additional information are sent for drafting. The mobile app stores the editable complaint draft on-device and clears it after successful submission. No AI request occurs unless the citizen taps **Draft with AI**.
 
