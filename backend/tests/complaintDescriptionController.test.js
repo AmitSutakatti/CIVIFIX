@@ -79,7 +79,9 @@ test('generates a complaint description through Groq', async (t) => {
   assert.equal(request.body.model, 'openai/gpt-oss-20b');
   assert.match(JSON.stringify(request.body), /Near the bus stop/);
   assert.match(request.body.messages[0].content, /4-6 sentences/);
-  assert.equal(request.body.max_completion_tokens, 450);
+  assert.equal(request.body.max_completion_tokens, 1000);
+  assert.equal(request.body.reasoning_effort, 'low');
+  assert.equal(request.body.include_reasoning, false);
 });
 
 test('rejects Groq descriptions over the complaint field limit', async (t) => {
